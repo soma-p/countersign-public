@@ -2,6 +2,8 @@ import { OEM, createWorker } from 'tesseract.js';
 import type { Progress, Read } from './index';
 import { tidy } from './index';
 import { suspectTokens, type Word } from './checks';
+import { activePreprocess, loadPixels, preprocess } from './preprocess';
+import { assessArtwork } from './pixels';
 
 const TIMEOUT_MS = 90_000;
 
@@ -21,14 +23,16 @@ export async function ocrImage(file: File, onProgress?: (p: Progress) => void): 
     },
   });
   try {
-    const run = worker.recognize(file, {}, { blocks: true });
+    const artwork = assessArtwork(await loadPixels(file, 1200));
+    const input = await preprocess(file, activePreprocess());
+    const run = worker.recognize(input, {}, { blocks: true });
     const { data } = await withTimeout(run, TIMEOUT_MS);
     const text = tidy(data.text.split('\n'));
     if (!text) throw new Error('No text found in this image. Try a sharper image, or type the copy in.');
     const words: Word[] = (data.blocks ?? []).flatMap((b) =>
       b.paragraphs.flatMap((p) => p.lines.flatMap((l) => l.words.map((w) => ({ text: w.text, confidence: w.confidence })))),
     );
-    return { text, pages: 1, suspects: suspectTokens(text, words) };
+    return { text, pages: 1, suspects: suspectTokens(text, words), artwork };
   } finally {
     await worker.terminate();
   }

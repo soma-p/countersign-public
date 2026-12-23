@@ -94,6 +94,42 @@ test('submitter: an image is read with OCR; submit waits for the check; the revi
   await expect(page.getByTestId('source-chip')).toContainText('OCR text from offer-banner.png, checked by the submitter');
 });
 
+test('submitter: an image that looks like artwork is offered, not filled in; the submitter can take the text or type it', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.goto('/');
+  const png = await page.evaluate(() => {
+    const c = document.createElement('canvas');
+    c.width = 900;
+    c.height = 600;
+    const g = c.getContext('2d')!;
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 1500; i++) {
+      g.fillStyle = `rgb(${Math.floor(rnd() * 255)},${Math.floor(rnd() * 255)},${Math.floor(rnd() * 255)})`;
+      g.fillRect(rnd() * 900, rnd() * 600, 20 + rnd() * 60, 20 + rnd() * 60);
+    }
+    g.fillStyle = '#fff';
+    g.fillRect(60, 380, 780, 150);
+    g.fillStyle = '#000';
+    g.font = '46px Arial, Helvetica, sans-serif';
+    g.fillText('Personal loans from ClearPath Financial.', 80, 430);
+    g.fillText('APRs from 8.99% to 35.99%.', 80, 490);
+    return c.toDataURL('image/png').split(',')[1];
+  });
+  await as(page, 'u_dana', '/new');
+  await page.getByTestId('title').fill('E2E artwork page');
+  await page.getByTestId('upload').setInputFiles({ name: 'poster-art.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+
+  await expect(page.getByTestId('artwork-panel')).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByTestId('copy')).toHaveValue('');
+  await expect(page.getByTestId('ocr-suggestion')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Use the read text' }).click();
+  await expect(page.getByTestId('artwork-panel')).toHaveCount(0);
+  await expect(page.getByTestId('copy')).not.toHaveValue('');
+  await expect(page.getByTestId('ocr-check')).toBeVisible();
+});
+
 test('reviewer: comment on a selection, request changes; submitter revises; reviewer sees the diff and approves', async ({ page }) => {
   await as(page, 'u_dana', '/new');
   await page.getByTestId('title').fill('E2E card web module');

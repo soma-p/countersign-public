@@ -36,8 +36,18 @@ export default function NewSubmission() {
   const [libOpen, setLibOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [source, setSource] = useState<{ name: string; pages: number; kind: 'pdf' | 'image'; suspects: string[] } | null>(null);
+  const [source, setSource] = useState<{
+    name: string;
+    pages: number;
+    kind: 'pdf' | 'image';
+    suspects: string[];
+    filled: boolean;
+    colours: number;
+    edgeShare: number;
+  } | null>(null);
   const [checked, setChecked] = useState(false);
+  /** An image that looks like artwork: its read text is offered, not filled in. */
+  const [pending, setPending] = useState<{ text: string; suspects: string[]; url: string; colours: number; edgeShare: number } | null>(null);
   const [reading, setReading] = useState('');
   const [readError, setReadError] = useState('');
   const fileIn = useRef<HTMLInputElement>(null);
@@ -81,14 +91,38 @@ export default function NewSubmission() {
   };
 
   /** Reads the copy out of a PDF or image in the browser. Fills an empty copy field, or adds below what is there. */
+  const applyText = (text: string) => setContent((prev) => (prev.trim() ? `${prev.replace(/\s*$/, '')}\n\n${text}` : text));
+
+  const clearSource = () => {
+    if (pending) URL.revokeObjectURL(pending.url);
+    setPending(null);
+    setSource(null);
+    setChecked(false);
+  };
+
+  const useSuggestion = () => {
+    if (!pending) return;
+    applyText(pending.text);
+    setSource((s) => (s ? { ...s, suspects: pending.suspects, filled: true } : s));
+    URL.revokeObjectURL(pending.url);
+    setPending(null);
+  };
+
   const readFile = async (f: File) => {
     setReadError('');
     setReading('Starting');
     try {
       const r = await extractText(f, (p) => setReading(`${p.label} ${Math.round(p.fraction * 100)}%`));
-      setContent((prev) => (prev.trim() ? `${prev.replace(/\s*$/, '')}\n\n${r.text}` : r.text));
-      setSource({ name: f.name, pages: r.pages, kind: r.kind, suspects: r.suspects });
+      if (pending) URL.revokeObjectURL(pending.url);
       setChecked(false);
+      if (r.kind === 'image' && r.artwork?.likely) {
+        setPending({ text: r.text, suspects: r.suspects, url: URL.createObjectURL(f), colours: r.artwork.colours, edgeShare: r.artwork.edgeShare });
+        setSource({ name: f.name, pages: r.pages, kind: r.kind, suspects: [], filled: false, colours: r.artwork.colours, edgeShare: r.artwork.edgeShare });
+      } else {
+        applyText(r.text);
+        setPending(null);
+        setSource({ name: f.name, pages: r.pages, kind: r.kind, suspects: r.suspects, filled: true, colours: r.artwork?.colours ?? 0, edgeShare: r.artwork?.edgeShare ?? 0 });
+      }
     } catch (e) {
       setReadError((e as Error).message);
     } finally {
@@ -260,17 +294,51 @@ export default function NewSubmission() {
                 </div>
                 <span className="hint">{content.trim() ? `${content.trim().split(/\s+/).length} words` : 'Plain text. Note image-only elements, such as a logo, in brackets.'}</span>
                 {source && (
-                  <div className="small muted" style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6 }} data-testid="source">
+                  <div
+                    className="small muted"
+                    style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6 }}
+                    data-testid="source"
+                    data-colours={source.colours}
+                    data-edge={source.edgeShare.toFixed(3)}
+                  >
                     <span>
-                      Read from <span className="mono">{source.name}</span> ·{' '}
+                      {source.filled ? 'Read from' : 'Uploaded'} <span className="mono">{source.name}</span> ·{' '}
                       {source.kind === 'pdf' ? `${source.pages} page${source.pages > 1 ? 's' : ''}` : 'image, read with OCR'}
                     </span>
-                    <button type="button" className="btn sm ghost" onClick={() => { setSource(null); setChecked(false); }}>
+                    <button type="button" className="btn sm ghost" onClick={clearSource}>
                       Clear file name
                     </button>
                   </div>
                 )}
-                {source?.kind === 'image' && (
+                {pending && (
+                  <div className="panel panel-body" style={{ marginTop: 8, display: 'flex', gap: 14 }} data-testid="artwork-panel">
+                    <img src={pending.url} alt="Uploaded artwork" style={{ maxWidth: 180, maxHeight: 220, border: '1px solid var(--line)' }} />
+                    <div className="small" style={{ flex: 1, minWidth: 0 }}>
+                      <b>This looks like artwork.</b> Reading text from posters and busy images is unreliable, so the copy has not been filled in.
+                      <pre data-testid="ocr-suggestion" style={{ whiteSpace: 'pre-wrap', margin: '8px 0', maxHeight: 140, overflow: 'auto' }}>
+                        {pending.text || 'No text was read.'}
+                      </pre>
+                      {pending.suspects.length > 0 && (
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+                          {pending.suspects.map((t) => (
+                            <span key={t} className="chip warn" data-testid="suspect">
+                              <span className="mono">{t}</span>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <button type="button" className="btn sm" onClick={useSuggestion} disabled={!pending.text}>
+                          Use the read text
+                        </button>
+                        <button type="button" className="btn sm ghost" onClick={clearSource}>
+                          Type the copy instead
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+                {source?.kind === 'image' && source.filled && (
                   <div className="panel panel-body" style={{ marginTop: 8 }} data-testid="ocr-check">
                     <div className="small">
                       <b>Check the text against the image before you submit.</b> OCR misreads numbers and small print, and the pre-check can only check what it reads.
@@ -283,6 +351,7 @@ export default function NewSubmission() {
                             key={t}
                             type="button"
                             className="btn sm"
+                            data-testid="suspect"
                             onClick={() => {
                               const i = content.indexOf(t);
                               if (i >= 0) selectSpan(i, i + t.length);

@@ -1,12 +1,25 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { renderPng, type Degrade } from './ocr-render';
 
 /**
- * Measures the real upload path on rendered marketing copy with known text.
- * Not part of the default run: OCR_BENCH=1 npx playwright test ocr-bench
- * Reports word and number accuracy per sample, and fails under the number-accuracy floor.
+ * Measures the real upload path, for each preprocessing mode. Not part of the default run:
+ *   OCR_BENCH=1 npx playwright test ocr-bench
+ *
+ * Metrics per file:
+ *   words        share of truth tokens the OCR produced
+ *   silent miss  truth tokens the OCR dropped entirely; no flag can point at these
+ *   caught       share of wrong OCR tokens that the "Look closely at" flags name
+ *   flags/token  flags shown per OCR token (the submitter's checking burden)
+ *
+ * Rendered samples gate the mean number accuracy for the app's default mode (regression guard).
+ * The public-domain corpus is reported only.
  */
+const MODES = ['none', 'sauvola', 'ink'] as const;
+const APP_DEFAULT = 'none'; // keep in sync with DEFAULT_PRE in src/extract/preprocess.ts
+
 const SAMPLES: { name: string; font: string; lines: string[]; degrade?: Degrade }[] = [
   {
     name: 'loan headline, large',
@@ -47,47 +60,132 @@ const SAMPLES: { name: string; font: string; lines: string[]; degrade?: Degrade 
   },
 ];
 
-const tokens = (s: string) => s.split(/\s+/).map((t) => t.replace(/[.,;:]+$/, '')).filter(Boolean);
-const isNumber = (t: string) => /\d/.test(t);
+const CORPUS = (
+  JSON.parse(readFileSync(fileURLToPath(new URL('../ocr-corpus/manifest.json', import.meta.url)), 'utf8')) as {
+    file: string;
+    kind: 'poster' | 'ad' | 'document';
+    split: 'calibration' | 'heldout';
+    lang: string;
+    truth: string;
+  }[]
+).filter((e) => e.lang === 'en'); // English only: French is out of scope
 
-function score(truth: string, read: string) {
-  const got = new Set(tokens(read));
-  const all = tokens(truth);
-  const nums = all.filter(isNumber);
+const key = (t: string) => t.toLowerCase();
+const tokens = (s: string) => s.split(/\s+/).map((t) => key(t.replace(/[.,;:]+$/, ''))).filter(Boolean);
+const isNumber = (t: string) => /\d/.test(t);
+const pct = (x: number) => `${(x * 100).toFixed(0).padStart(3)}%`;
+const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN);
+
+interface Result {
+  name: string;
+  kind: string;
+  routed: boolean;
+  colours: number;
+  edge: number;
+  words: number;
+  numbers: number;
+  silentMiss: number;
+  caught: number;
+  flagsPerToken: number;
+  read: string;
+}
+
+function score(name: string, kind: string, truth: string, read: string, flags: string[], art: { routed: boolean; colours: number; edge: number }): Result {
+  const truthTok = tokens(truth);
+  const readTok = tokens(read);
+  const truthSet = new Set(truthTok);
+  const readSet = new Set(readTok);
+  const flagSet = new Set(flags.map((f) => key(f.replace(/[.,;:]+$/, ''))));
+  const nums = truthTok.filter(isNumber);
+  const wrong = readTok.filter((t) => !truthSet.has(t));
+  const words = truthTok.filter((t) => readSet.has(t)).length / truthTok.length;
   return {
-    words: all.filter((t) => got.has(t)).length / all.length,
-    numbers: nums.length ? nums.filter((t) => got.has(t)).length / nums.length : 1,
+    name,
+    kind,
+    ...art,
+    words,
+    numbers: nums.length ? nums.filter((t) => readSet.has(t)).length / nums.length : 1,
+    silentMiss: 1 - words,
+    caught: wrong.length ? wrong.filter((t) => flagSet.has(t)).length / wrong.length : 1,
+    flagsPerToken: readTok.length ? flags.length / readTok.length : 0,
+    read,
   };
 }
 
-async function readImage(page: Page, png: Buffer, mimeType: string) {
+async function readImage(page: Page, mode: string, name: string, mimeType: string, buffer: Buffer) {
   await page.goto('/');
-  await page.evaluate(() => localStorage.setItem('countersign.user', 'u_dana'));
+  await page.evaluate((m) => {
+    localStorage.setItem('countersign.user', 'u_dana');
+    localStorage.setItem('countersign.ocrPre', m);
+  }, mode);
   await page.goto('/new');
-  const name = mimeType === 'image/jpeg' ? 'sample.jpg' : 'sample.png';
-  await page.getByTestId('upload').setInputFiles({ name, mimeType, buffer: png });
+  await page.getByTestId('upload').setInputFiles({ name, mimeType, buffer });
   await expect(page.getByTestId('source')).toContainText(name, { timeout: 120_000 });
-  return page.getByTestId('copy').inputValue();
+  const copy = await page.getByTestId('copy').inputValue();
+  const routed = (await page.getByTestId('artwork-panel').count()) > 0;
+  // When the image is routed as artwork, the read text is only offered, so score the suggestion.
+  const read = routed ? await page.getByTestId('ocr-suggestion').innerText() : copy;
+  const flags = (await page.getByTestId('suspect').allTextContents()).map((f) => f.trim());
+  const source = page.getByTestId('source');
+  const colours = Number((await source.getAttribute('data-colours')) ?? 0);
+  const edge = Number((await source.getAttribute('data-edge')) ?? 0);
+  return { read, flags, routed, colours, edge };
 }
 
-test.describe('OCR accuracy on rendered copy', () => {
-  test.skip(!process.env.OCR_BENCH, 'set OCR_BENCH=1 to run');
-  test.setTimeout(10 * 60_000);
+const mimeOf = (file: string) => (file.endsWith('.png') ? 'image/png' : 'image/jpeg');
 
-  test('reports word and number accuracy and holds the number floor', async ({ page }) => {
-    const rows: string[] = [];
-    const numberScores: number[] = [];
-    for (const s of SAMPLES) {
-      const truth = s.lines.join(' ');
-      const png = await renderPng(page, s.lines, s.font, s.degrade);
-      const read = await readImage(page, png, s.degrade?.jpegQuality !== undefined ? 'image/jpeg' : 'image/png');
-      const r = score(truth, read);
-      numberScores.push(r.numbers);
-      rows.push(`${s.name.padEnd(28)} words ${(r.words * 100).toFixed(0).padStart(3)}%   numbers ${(r.numbers * 100).toFixed(0).padStart(3)}%`);
-      console.log(`OCR  ${s.name}\n     read: ${read.replace(/\n/g, ' | ')}`);
+function summarise(label: string, rs: Result[]) {
+  if (!rs.length) return;
+  console.log(
+    `${label.padEnd(26)} words ${pct(mean(rs.map((r) => r.words)))}  silent miss ${pct(mean(rs.map((r) => r.silentMiss)))}  ` +
+      `wrong caught ${pct(mean(rs.map((r) => r.caught)))}  flags/token ${mean(rs.map((r) => r.flagsPerToken)).toFixed(2)}  numbers ${pct(mean(rs.map((r) => r.numbers)))}`,
+  );
+}
+
+test.describe('OCR accuracy', () => {
+  test.skip(!process.env.OCR_BENCH, 'set OCR_BENCH=1 to run');
+  test.setTimeout(30 * 60_000);
+
+  test('preprocessing modes on rendered samples and public-domain corpus', async ({ page }) => {
+    const all: { mode: string; results: Result[] }[] = [];
+    for (const mode of MODES) {
+      const results: Result[] = [];
+      for (const s of SAMPLES) {
+        const jpeg = s.degrade?.jpegQuality !== undefined;
+        const buffer = await renderPng(page, s.lines, s.font, s.degrade);
+        const got = await readImage(page, mode, jpeg ? 'sample.jpg' : 'sample.png', jpeg ? 'image/jpeg' : 'image/png', buffer);
+        results.push(score(s.name, 'render', s.lines.join(' '), got.read, got.flags, got));
+      }
+      for (const item of CORPUS) {
+        const buffer = readFileSync(fileURLToPath(new URL(`../ocr-corpus/${item.file}`, import.meta.url)));
+        const got = await readImage(page, mode, item.file, mimeOf(item.file), buffer);
+        results.push(score(item.file, item.kind, item.truth, got.read, got.flags, got));
+      }
+      all.push({ mode, results });
     }
-    const mean = numberScores.reduce((a, b) => a + b, 0) / numberScores.length;
-    console.log(rows.join('\n') + `\nmean number accuracy ${(mean * 100).toFixed(0)}%`);
-    expect(mean).toBeGreaterThanOrEqual(0.9);
+
+    console.log('\n--- per file ---');
+    for (const { mode, results } of all) {
+      for (const r of results.filter((x) => x.kind !== 'render')) {
+        console.log(`[${mode}] ${r.name.padEnd(40)} words ${pct(r.words)}  silent miss ${pct(r.silentMiss)}  wrong caught ${pct(r.caught)}  flags/token ${r.flagsPerToken.toFixed(2)}`);
+        console.log(`        read: ${r.read.replace(/\n/g, ' | ').slice(0, 220)}`);
+      }
+    }
+    console.log('\n--- artwork routing (colours = palette bins for 90% of pixels, edge = edge share) ---');
+    for (const r of all.find((x) => x.mode === APP_DEFAULT)!.results) {
+      const split = CORPUS.find((c) => c.file === r.name)?.split ?? 'render';
+      console.log(`${split.padEnd(12)} ${r.kind.padEnd(8)} ${r.name.padEnd(40)} routed ${r.routed ? 'yes' : 'no '}  colours ${String(r.colours).padStart(4)}  edge ${r.edge.toFixed(3)}`);
+    }
+    console.log('\n--- summary ---');
+    for (const { mode, results } of all) {
+      summarise(`[${mode}] renders`, results.filter((r) => r.kind === 'render'));
+      summarise(`[${mode}] posters`, results.filter((r) => r.kind === 'poster'));
+      summarise(`[${mode}] ads`, results.filter((r) => r.kind === 'ad'));
+      const routedPosters = results.filter((r) => r.kind === 'poster' && r.routed).length;
+      console.log(`[${mode}] posters routed to artwork path: ${routedPosters}`);
+    }
+
+    const defaultRenders = all.find((x) => x.mode === APP_DEFAULT)!.results.filter((r) => r.kind === 'render');
+    expect(mean(defaultRenders.map((r) => r.numbers))).toBeGreaterThanOrEqual(0.9);
   });
 });

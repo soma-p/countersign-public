@@ -17,6 +17,8 @@ export interface Read {
   pages: number;
   /** Tokens the reader was unsure of or that look wrong as numbers. Empty for PDFs with a text layer. */
   suspects: string[];
+  /** Image artwork check. Only set for images. When likely, the copy is offered rather than filled in. */
+  artwork?: { colours: number; edgeShare: number; likely: boolean };
 }
 
 export interface Extracted extends Read {
