@@ -8,6 +8,7 @@ import { scoreRisk, dueDate } from '../../shared/risk';
 import { CHANNELS, PRODUCTS } from '../../shared/types';
 import type { Channel, Product, SubmissionDetail } from '../../shared/types';
 import { longDate } from '../format';
+import { extractText } from '../extract';
 
 const inTwoWeeks = () => {
   const d = new Date(Date.now() + 14 * 86_400_000);
@@ -35,6 +36,21 @@ export default function NewSubmission() {
   const [libOpen, setLibOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [source, setSource] = useState<{
+    name: string;
+    pages: number;
+    kind: 'pdf' | 'image';
+    suspects: string[];
+    filled: boolean;
+    colours: number;
+    edgeShare: number;
+  } | null>(null);
+  const [checked, setChecked] = useState(false);
+  /** An image that looks like artwork: its read text is offered, not filled in. */
+  const [pending, setPending] = useState<{ text: string; suspects: string[]; url: string; colours: number; edgeShare: number } | null>(null);
+  const [reading, setReading] = useState('');
+  const [readError, setReadError] = useState('');
+  const fileIn = useRef<HTMLInputElement>(null);
   const seen = useRef(new Set<string>());
 
   useEffect(() => {
@@ -74,6 +90,47 @@ export default function NewSubmission() {
     setLibOpen(false);
   };
 
+  /** Reads the copy out of a PDF or image in the browser. Fills an empty copy field, or adds below what is there. */
+  const applyText = (text: string) => setContent((prev) => (prev.trim() ? `${prev.replace(/\s*$/, '')}\n\n${text}` : text));
+
+  const clearSource = () => {
+    if (pending) URL.revokeObjectURL(pending.url);
+    setPending(null);
+    setSource(null);
+    setChecked(false);
+  };
+
+  const useSuggestion = () => {
+    if (!pending) return;
+    applyText(pending.text);
+    setSource((s) => (s ? { ...s, suspects: pending.suspects, filled: true } : s));
+    URL.revokeObjectURL(pending.url);
+    setPending(null);
+  };
+
+  const readFile = async (f: File) => {
+    setReadError('');
+    setReading('Starting');
+    try {
+      const r = await extractText(f, (p) => setReading(`${p.label} ${Math.round(p.fraction * 100)}%`));
+      if (pending) URL.revokeObjectURL(pending.url);
+      setChecked(false);
+      if (r.kind === 'image' && r.artwork?.likely) {
+        setPending({ text: r.text, suspects: r.suspects, url: URL.createObjectURL(f), colours: r.artwork.colours, edgeShare: r.artwork.edgeShare });
+        setSource({ name: f.name, pages: r.pages, kind: r.kind, suspects: [], filled: false, colours: r.artwork.colours, edgeShare: r.artwork.edgeShare });
+      } else {
+        applyText(r.text);
+        setPending(null);
+        setSource({ name: f.name, pages: r.pages, kind: r.kind, suspects: r.suspects, filled: true, colours: r.artwork?.colours ?? 0, edgeShare: r.artwork?.edgeShare ?? 0 });
+      }
+    } catch (e) {
+      setReadError((e as Error).message);
+    } finally {
+      setReading('');
+      if (fileIn.current) fileIn.current.value = '';
+    }
+  };
+
   const selectSpan = (start: number, end: number) => {
     const el = ta.current;
     if (!el) return;
@@ -87,12 +144,28 @@ export default function NewSubmission() {
   const submit = async () => {
     setBusy(true);
     setError('');
+    const sourceFields = {
+      sourceFile: source?.name ?? '',
+      sourceKind: source?.kind ?? '',
+      sourceChecked: source?.kind === 'image' && checked,
+    };
     const relevant = Object.fromEntries(Object.entries(just).filter(([k, v]) => findings.some((f) => f.ruleId === k) && v.trim()));
     try {
       const caught = [...seen.current].filter((r) => !findings.some((f) => f.ruleId === r));
       const s = revising
-        ? await api.revise(id!, { content, justifications: relevant, note })
-        : await api.create({ title, product, channel, partnerId: partnerId || null, launchDate, assetUrl, content, justifications: relevant, intakeCaught: caught });
+        ? await api.revise(id!, { content, justifications: relevant, note, ...sourceFields })
+        : await api.create({
+            title,
+            product,
+            channel,
+            partnerId: partnerId || null,
+            launchDate,
+            assetUrl,
+            content,
+            justifications: relevant,
+            intakeCaught: caught,
+            ...sourceFields,
+          });
       toast(revising ? `Version ${s.currentVersion} submitted` : `${s.ref} submitted for review`);
       nav(`/s/${s.id}`);
     } catch (e) {
@@ -113,7 +186,9 @@ export default function NewSubmission() {
       </div>
     );
 
-  const ready = (revising || title.trim()) && content.trim() && !unexplained.length;
+  const needsCheck = source?.kind === 'image' && !checked;
+  const ready = (revising || title.trim()) && content.trim() && !unexplained.length && !needsCheck;
+  const flagged = (source?.suspects ?? []).filter((t) => content.includes(t));
 
   return (
     <div className="page">
@@ -175,7 +250,18 @@ export default function NewSubmission() {
               <div className="field full">
                 <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span>Copy</span>
-                  <span style={{ position: 'relative' }}>
+                  <span style={{ position: 'relative', display: 'flex', gap: 8 }}>
+                    <input
+                      ref={fileIn}
+                      type="file"
+                      accept="application/pdf,image/png,image/jpeg,image/webp"
+                      hidden
+                      data-testid="upload"
+                      onChange={(e) => e.target.files?.[0] && readFile(e.target.files[0])}
+                    />
+                    <button type="button" className="btn sm" onClick={() => fileIn.current?.click()} disabled={!!reading}>
+                      {reading ? reading : 'Upload PDF or image'}
+                    </button>
                     <button type="button" className="btn sm" onClick={() => setLibOpen(!libOpen)} aria-expanded={libOpen}>
                       Insert from library
                     </button>
@@ -207,6 +293,88 @@ export default function NewSubmission() {
                   />
                 </div>
                 <span className="hint">{content.trim() ? `${content.trim().split(/\s+/).length} words` : 'Plain text. Note image-only elements, such as a logo, in brackets.'}</span>
+                {source && (
+                  <div
+                    className="small muted"
+                    style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6 }}
+                    data-testid="source"
+                    data-colours={source.colours}
+                    data-edge={source.edgeShare.toFixed(3)}
+                  >
+                    <span>
+                      {source.filled ? 'Read from' : 'Uploaded'} <span className="mono">{source.name}</span> ·{' '}
+                      {source.kind === 'pdf' ? `${source.pages} page${source.pages > 1 ? 's' : ''}` : 'image, read with OCR'}
+                    </span>
+                    <button type="button" className="btn sm ghost" onClick={clearSource}>
+                      Clear file name
+                    </button>
+                  </div>
+                )}
+                {pending && (
+                  <div className="panel panel-body" style={{ marginTop: 8, display: 'flex', gap: 14 }} data-testid="artwork-panel">
+                    <img src={pending.url} alt="Uploaded artwork" style={{ maxWidth: 180, maxHeight: 220, border: '1px solid var(--line)' }} />
+                    <div className="small" style={{ flex: 1, minWidth: 0 }}>
+                      <b>This looks like artwork.</b> Reading text from posters and busy images is unreliable, so the copy has not been filled in.
+                      <pre data-testid="ocr-suggestion" style={{ whiteSpace: 'pre-wrap', margin: '8px 0', maxHeight: 140, overflow: 'auto' }}>
+                        {pending.text || 'No text was read.'}
+                      </pre>
+                      {pending.suspects.length > 0 && (
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+                          {pending.suspects.map((t) => (
+                            <span key={t} className="chip warn" data-testid="suspect">
+                              <span className="mono">{t}</span>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <button type="button" className="btn sm" onClick={useSuggestion} disabled={!pending.text}>
+                          Use the read text
+                        </button>
+                        <button type="button" className="btn sm ghost" onClick={clearSource}>
+                          Type the copy instead
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+                {source?.kind === 'image' && source.filled && (
+                  <div className="panel panel-body" style={{ marginTop: 8 }} data-testid="ocr-check">
+                    <div className="small">
+                      <b>Check the text against the image before you submit.</b> OCR misreads numbers and small print, and the pre-check can only check what it reads.
+                    </div>
+                    {flagged.length > 0 ? (
+                      <div className="small" style={{ marginTop: 6, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                        <span className="muted">Look closely at:</span>
+                        {flagged.map((t) => (
+                          <button
+                            key={t}
+                            type="button"
+                            className="btn sm"
+                            data-testid="suspect"
+                            onClick={() => {
+                              const i = content.indexOf(t);
+                              if (i >= 0) selectSpan(i, i + t.length);
+                            }}
+                          >
+                            <span className="mono">{t}</span>
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="small muted" style={{ marginTop: 6 }}>No words were flagged. Still check the whole text.</div>
+                    )}
+                    <label className="check small" style={{ marginTop: 8 }}>
+                      <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} data-testid="ocr-checked" />
+                      I checked this text against the image
+                    </label>
+                  </div>
+                )}
+                {readError && (
+                  <div className="small" style={{ color: 'var(--block)', marginTop: 6 }} role="alert">
+                    {readError}
+                  </div>
+                )}
               </div>
               {revising && (
                 <label className="field full">
@@ -223,6 +391,8 @@ export default function NewSubmission() {
             <span className="small muted">
               {!content.trim()
                 ? 'Add the copy to run the pre-check.'
+                : needsCheck
+                  ? 'Check the text against the image to submit.'
                 : unexplained.length
                   ? `${unexplained.length} blocking finding${unexplained.length > 1 ? 's' : ''} to fix or explain first.`
                   : due && !revising

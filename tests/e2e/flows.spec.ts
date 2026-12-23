@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
+import { renderPng } from './ocr-render';
 
 async function as(page: Page, user: string, path: string) {
   await page.goto('/');
@@ -33,6 +35,99 @@ test('submitter: the pre-check blocks, the library fixes, submission lands in th
 
   await as(page, 'u_priya', '/queue');
   await expect(page.getByTestId('queue')).toContainText('E2E consolidation page');
+});
+
+test('submitter: uploads a PDF, its text fills the copy field, the pre-check runs on it, and only the file name is recorded', async ({ page, request }) => {
+  await as(page, 'u_dana', '/new');
+  await page.getByTestId('title').fill('E2E uploaded loan page');
+  await page.getByTestId('upload').setInputFiles(fileURLToPath(new URL('./fixtures/intake-sample.pdf', import.meta.url)));
+
+  await expect(page.getByTestId('source')).toContainText('intake-sample.pdf');
+  await expect(page.getByTestId('source')).toContainText('2 pages');
+  const copy = page.getByTestId('copy');
+  await expect(copy).toHaveValue(/APRs from 8\.99% to 35\.99%/);
+  await expect(copy).toHaveValue(/Subject to credit approval\./);
+
+  // The extracted text is ordinary copy: the submitter can edit it before submitting.
+  await copy.fill((await copy.inputValue()).replace('Personal loans', 'Personal loans for you'));
+  await expect(page.getByTestId('precheck')).toContainText('No issues found');
+  await page.getByTestId('submit').click();
+  await expect(page).toHaveURL(/\/s\/sub_/);
+
+  // The server keeps the file name on the version, and nothing else from the file.
+  const id = new URL(page.url()).pathname.split('/').pop();
+  const detail = await request.get(`/api/submissions/${id}`, { headers: { 'x-user': 'u_dana' } });
+  const body = await detail.json();
+  expect(body.versions[0].sourceFile).toBe('intake-sample.pdf');
+  expect(body.versions[0].content).toContain('Personal loans for you from ClearPath Financial.');
+});
+
+test('submitter: an image is read with OCR; submit waits for the check; the reviewer sees the source', async ({ page, request }) => {
+  test.setTimeout(150_000);
+  const png = await renderPng(page, [
+    'Personal loans from ClearPath Financial.',
+    'APRs from 8.99% to 35.99%, terms from 24 to 60 months.',
+    'Subject to credit approval.',
+  ]);
+  await as(page, 'u_dana', '/new');
+  await page.getByTestId('title').fill('E2E uploaded image page');
+  await page.getByTestId('upload').setInputFiles({ name: 'offer-banner.png', mimeType: 'image/png', buffer: png });
+
+  await expect(page.getByTestId('source')).toContainText('offer-banner.png', { timeout: 120_000 });
+  await expect(page.getByTestId('copy')).toHaveValue(/8\.99%/);
+  await expect(page.getByTestId('ocr-check')).toBeVisible();
+  await expect(page.getByTestId('submit')).toBeDisabled();
+  await expect(page.getByTestId('submit').locator('xpath=..')).toContainText('Check the text against the image to submit.');
+
+  await page.getByTestId('ocr-checked').check();
+  await expect(page.getByTestId('precheck')).toContainText('No issues found');
+  await page.getByTestId('submit').click();
+  await expect(page).toHaveURL(/\/s\/sub_/);
+
+  const id = new URL(page.url()).pathname.split('/').pop();
+  const body = await (await request.get(`/api/submissions/${id}`, { headers: { 'x-user': 'u_dana' } })).json();
+  expect(body.versions[0].sourceKind).toBe('image');
+  expect(body.versions[0].sourceChecked).toBe(true);
+  expect(body.versions[0].sourceFile).toBe('offer-banner.png');
+
+  await as(page, 'u_priya', `/s/${id}`);
+  await expect(page.getByTestId('source-chip')).toContainText('OCR text from offer-banner.png, checked by the submitter');
+});
+
+test('submitter: an image that looks like artwork is offered, not filled in; the submitter can take the text or type it', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.goto('/');
+  const png = await page.evaluate(() => {
+    const c = document.createElement('canvas');
+    c.width = 900;
+    c.height = 600;
+    const g = c.getContext('2d')!;
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 1500; i++) {
+      g.fillStyle = `rgb(${Math.floor(rnd() * 255)},${Math.floor(rnd() * 255)},${Math.floor(rnd() * 255)})`;
+      g.fillRect(rnd() * 900, rnd() * 600, 20 + rnd() * 60, 20 + rnd() * 60);
+    }
+    g.fillStyle = '#fff';
+    g.fillRect(60, 380, 780, 150);
+    g.fillStyle = '#000';
+    g.font = '46px Arial, Helvetica, sans-serif';
+    g.fillText('Personal loans from ClearPath Financial.', 80, 430);
+    g.fillText('APRs from 8.99% to 35.99%.', 80, 490);
+    return c.toDataURL('image/png').split(',')[1];
+  });
+  await as(page, 'u_dana', '/new');
+  await page.getByTestId('title').fill('E2E artwork page');
+  await page.getByTestId('upload').setInputFiles({ name: 'poster-art.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+
+  await expect(page.getByTestId('artwork-panel')).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByTestId('copy')).toHaveValue('');
+  await expect(page.getByTestId('ocr-suggestion')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Use the read text' }).click();
+  await expect(page.getByTestId('artwork-panel')).toHaveCount(0);
+  await expect(page.getByTestId('copy')).not.toHaveValue('');
+  await expect(page.getByTestId('ocr-check')).toBeVisible();
 });
 
 test('reviewer: comment on a selection, request changes; submitter revises; reviewer sees the diff and approves', async ({ page }) => {

@@ -113,6 +113,9 @@ export async function getSubmission(db: D1Database, id: string): Promise<Submiss
         justifications: j(v.justifications, {}),
         intakeCaught: j(v.intake_caught, []),
         note: v.note,
+        sourceFile: v.source_file ?? '',
+        sourceKind: v.source_kind ?? '',
+        sourceChecked: !!v.source_checked,
         createdAt: v.created_at,
         createdBy: v.created_by,
       }),
@@ -175,6 +178,27 @@ export interface NewSubmission {
   justifications?: Record<string, string>;
   /** Rule ids that fired while drafting and were fixed before submitting. */
   intakeCaught?: string[];
+  /** Name of the uploaded file the copy was read from. The file itself is not sent. */
+  sourceFile?: string;
+  sourceKind?: string;
+  /** Submitter confirmed the text against the image. Required for image-sourced copy. */
+  sourceChecked?: boolean;
+}
+
+/** Keeps the bare file name only: no path, no unbounded length. */
+export function cleanFileName(v: unknown): string {
+  if (typeof v !== 'string') return '';
+  return (v.split(/[\\/]/).pop() ?? '').trim().slice(0, 200);
+}
+
+/** OCR text is accepted only once the submitter has checked it against the image. */
+export function cleanSource(input: { sourceKind?: unknown; sourceChecked?: unknown }): { kind: 'pdf' | 'image' | ''; checked: boolean } {
+  const kind = input.sourceKind === 'pdf' || input.sourceKind === 'image' ? input.sourceKind : '';
+  const checked = input.sourceChecked === true;
+  if (kind === 'image' && !checked) {
+    throw new HttpError(400, 'Check the text read from the image against the image before submitting.');
+  }
+  return { kind, checked: kind === 'image' && checked };
 }
 
 function validateJustifications(findings: Finding[], justifications: Record<string, string>) {
@@ -201,6 +225,7 @@ export async function createSubmission(db: D1Database, actor: User, input: NewSu
   const findings = check({ content: input.content, product: input.product, channel: input.channel, affiliate });
   const justifications = input.justifications ?? {};
   validateJustifications(findings, justifications);
+  const source = cleanSource(input);
   const risk = scoreRisk({ product: input.product, channel: input.channel, affiliate, findings });
   const due = dueDate(now, risk.tier, input.launchDate);
   const caught = (input.intakeCaught ?? []).filter((r) => typeof r === 'string' && !findings.some((f) => f.ruleId === r)).slice(0, 40);
@@ -234,9 +259,21 @@ export async function createSubmission(db: D1Database, actor: User, input: NewSu
       ),
     db
       .prepare(
-        'INSERT INTO versions (submission_id, number, content, findings, justifications, intake_caught, note, created_at, created_by) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO versions (submission_id, number, content, findings, justifications, intake_caught, note, created_at, created_by, source_file, source_kind, source_checked) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       )
-      .bind(id, input.content, JSON.stringify(findings), JSON.stringify(justifications), JSON.stringify(caught), '', iso(now), actor.id),
+      .bind(
+        id,
+        input.content,
+        JSON.stringify(findings),
+        JSON.stringify(justifications),
+        JSON.stringify(caught),
+        '',
+        iso(now),
+        actor.id,
+        cleanFileName(input.sourceFile),
+        source.kind,
+        source.checked ? 1 : 0,
+      ),
     event(db, id, 'submitted', actor.id, { version: 1, findings: findings.length, tier: risk.tier, caughtAtIntake: caught.length }, now),
   ]);
   return id;
@@ -246,7 +283,7 @@ export async function resubmit(
   db: D1Database,
   actor: User,
   id: string,
-  input: { content: string; justifications?: Record<string, string>; note?: string },
+  input: { content: string; justifications?: Record<string, string>; note?: string; sourceFile?: string; sourceKind?: string; sourceChecked?: boolean },
   now = new Date(),
 ) {
   const s = await getSubmission(db, id);
@@ -260,6 +297,7 @@ export async function resubmit(
   const findings = check({ content: input.content, product: s.product, channel: s.channel, affiliate });
   const justifications = input.justifications ?? {};
   validateJustifications(findings, justifications);
+  const source = cleanSource(input);
   const risk = s.riskOverride
     ? { tier: s.riskTier, score: s.riskScore, reasons: s.riskReasons }
     : scoreRisk({ product: s.product, channel: s.channel, affiliate, findings });
@@ -271,9 +309,21 @@ export async function resubmit(
   await db.batch([
     db
       .prepare(
-        'INSERT INTO versions (submission_id, number, content, findings, justifications, note, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO versions (submission_id, number, content, findings, justifications, note, created_at, created_by, source_file, source_kind, source_checked) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       )
-      .bind(id, number, input.content, JSON.stringify(findings), JSON.stringify(justifications), input.note ?? '', iso(now), actor.id),
+      .bind(
+        id,
+        number,
+        input.content,
+        JSON.stringify(findings),
+        JSON.stringify(justifications),
+        input.note ?? '',
+        iso(now),
+        actor.id,
+        cleanFileName(input.sourceFile),
+        source.kind,
+        source.checked ? 1 : 0,
+      ),
     db
       .prepare(
         `UPDATE submissions SET status = 'in_review', current_version = ?, risk_tier = ?, risk_score = ?, risk_reasons = ?, due_at = ?, updated_at = ? WHERE id = ?`,

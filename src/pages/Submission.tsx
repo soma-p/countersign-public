@@ -177,6 +177,17 @@ export default function SubmissionPage() {
                     Show changes since version {prev.number}
                   </label>
                 )}
+                {version.sourceKind && (
+                  <span
+                    className={`chip ${version.sourceKind === 'image' && !version.sourceChecked ? 'warn' : 'ok'}`}
+                    data-testid="source-chip"
+                    title="Where this copy came from"
+                  >
+                    {version.sourceKind === 'image'
+                      ? `OCR text from ${version.sourceFile}${version.sourceChecked ? ', checked by the submitter' : ', not checked against the image'}`
+                      : `Text read from ${version.sourceFile}`}
+                  </span>
+                )}
                 <span className="faint small">
                   {userName(version.createdBy)} · {shortDate(version.createdAt)} {time(version.createdAt)}
                 </span>

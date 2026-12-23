@@ -1,0 +1,164 @@
+[
+  {
+    "file": "third-liberty-loan-1918.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Third_Liberty_Loan_advertisement,_1918_(MOHAI_11543).jpg",
+    "license": "Public domain",
+    "lang": "en",
+    "truth": "RING ME AGAIN PUSH OVER DOOR KNOB THIRD LIBERTY LOAN BUY U.S. GOVERNMENT BONDS",
+    "kind": "poster",
+    "split": "calibration"
+  },
+  {
+    "file": "credit-lyonnais-4e-emprunt-1918.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Emprunt_National_1918.jpg",
+    "license": "Public domain",
+    "lang": "fr",
+    "truth": "CRÉDIT LYONNAIS SOUSCRIVEZ AU 4e EMPRUNT NATIONAL",
+    "kind": "poster",
+    "split": "calibration"
+  },
+  {
+    "file": "emprunt-de-la-liberation.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:L%27emprunt_de_la_Lib%C3%A9ration_-_DPLA_-_58554e8bfa7a58dd332f276a3943e530.jpg",
+    "license": "Public domain",
+    "lang": "fr",
+    "truth": "L'EMPRUNT DE LA LIBÉRATION DEVAMBEZ, IMP. PARIS",
+    "kind": "poster",
+    "split": "calibration"
+  },
+  {
+    "file": "credit-lyonnais-3e-emprunt.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Libert%C3%A9_-_DPLA_-_c9b823a4c67d9b13ac88ad4c09fdc624.jpg",
+    "license": "Public domain",
+    "lang": "fr",
+    "truth": "3e EMPRUNT DE LA DÉFENSE NATIONALE CRÉDIT LYONNAIS VISA N° 9194",
+    "kind": "poster",
+    "split": "calibration"
+  },
+  {
+    "file": "one-weird-trick-ad.png",
+    "source": "https://commons.wikimedia.org/wiki/File:One_weird_trick_ad_example.png",
+    "license": "CC0",
+    "lang": "en",
+    "kind": "ad",
+    "truth": "Lose one inch of belly fat per week with this one weird trick.",
+    "split": "calibration"
+  },
+  {
+    "file": "roblox-scam-button.png",
+    "source": "https://commons.wikimedia.org/wiki/File:An_example_of_a_Roblox_scam.png",
+    "license": "Public domain",
+    "lang": "en",
+    "kind": "ad",
+    "truth": "Earn robux now",
+    "split": "calibration"
+  },
+  {
+    "file": "line-up-boys-1915.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Line_Up_Boys!,_Enlist_To-Day,_1915.jpg",
+    "license": "CC0",
+    "lang": "en",
+    "kind": "poster",
+    "truth": "LINE UP, BOYS! ENLIST TO-DAY.",
+    "split": "calibration"
+  },
+  {
+    "file": "join-the-volunteers-warwickshire.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Join_the_Volunteers_-_WWI_Warwickshire_Volunteer_Regiment_poster.jpg",
+    "license": "Public domain",
+    "lang": "en",
+    "kind": "poster",
+    "truth": "AREN'T THEY WORTH DEFENDING? JOIN THE VOLUNTEERS AND BE READY WARWICKSHIRE VOLUNTEER REGIMENT",
+    "split": "calibration"
+  },
+  {
+    "file": "take-up-the-sword-of-justice.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:PARTRIDGE,_Bernard._%F0%9F%87%AC%F0%9F%87%A7_Take_up_the_Sword_of_Justice,_c._1915.jpg",
+    "license": "CC0",
+    "lang": "en",
+    "kind": "poster",
+    "truth": "TAKE UP THE SWORD OF JUSTICE",
+    "split": "calibration"
+  },
+  {
+    "file": "help-stop-this-wss-1916.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:TREIDLER,_Adolph._Help_Stop_This,_c._1916.jpg",
+    "license": "Public domain",
+    "lang": "en",
+    "kind": "poster",
+    "truth": "HELP STOP THIS BUY W.S.S. & KEEP HIM OUT OF AMERICA NATIONAL WAR SAVINGS COMMITTEE",
+    "split": "calibration"
+  },
+  {
+    "file": "they-shall-not-perish-1918.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:VOLK,_Douglas_(1856-1935)._They_Shall_Not_Perish,_1918.jpg",
+    "license": "CC0",
+    "lang": "en",
+    "kind": "poster",
+    "truth": "THEY SHALL NOT PERISH CAMPAIGN FOR $30.000.000 AMERICAN COMMITTEE FOR RELIEF IN THE NEAR EAST",
+    "split": "calibration"
+  },
+  {
+    "file": "canadian-ymca-beaver-hut.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Canadian_YMCA,_%22Beaver_Hut%22,_%22Our_London_Home%22.jpg",
+    "license": "CC0",
+    "lang": "en",
+    "kind": "poster",
+    "truth": "CANADIAN Y.M.C.A. BEAVER HUT OUR LONDON HOME 66 STRAND LONDON",
+    "split": "calibration"
+  },
+  {
+    "file": "farrell-lines-happy-ships.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Farrell_Lines_%22Happy_Ships%22.jpg",
+    "license": "Public domain",
+    "lang": "en",
+    "kind": "poster",
+    "truth": "HAPPY SHIPS SUNNY SKIES FARRELL LINES UNITED STATES SOUTH AFRICA",
+    "split": "calibration"
+  },
+  {
+    "file": "ontario-immigration-1878.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Ontario_Immigration_Poster.jpg",
+    "license": "Public domain",
+    "lang": "en",
+    "kind": "document",
+    "split": "heldout",
+    "truth": "IMMIGRATION TO THE PROVINCE OF ONTARIO, CANADA. FREE GRANTS OF 200 ACRES ASSISTED PASSAGE RATES"
+  },
+  {
+    "file": "the-studio-beardsley-1895.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Aubrey_Beardsley_poster_for_The_Studio.jpg",
+    "license": "Public domain",
+    "lang": "en",
+    "kind": "poster",
+    "split": "heldout",
+    "truth": "THE STUDIO AN ILLUSTRATED MAGAZINE OF FINE AND APPLIED ART No. 30 CONTENTS Sept., 1895"
+  },
+  {
+    "file": "frances-day-french-red-cross-1917.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Henri-Claude_Forestier_-_France%27s_Day_in_aid_of_the_French_Red_Cross,_1917.jpg",
+    "license": "Public domain",
+    "lang": "en",
+    "kind": "poster",
+    "split": "heldout",
+    "truth": "FRANCE'S DAY IN AID OF THE French Red Cross COME AND HELP"
+  },
+  {
+    "file": "souscrivez-pour-la-victoire.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Souscrivez_pour_la_victoire,_Banque_Nationale_de_Cr%C3%A9dit.jpg",
+    "license": "CC0",
+    "lang": "fr",
+    "kind": "poster",
+    "split": "heldout",
+    "truth": "SOUSCRIVEZ POUR LA VICTOIRE BANQUE NATIONALE DE CRÉDIT"
+  },
+  {
+    "file": "canadiens-francais-enrolez-vous.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Canadiens_Fran%C3%A7ais,_Enrolez-vous!.jpg",
+    "license": "CC0",
+    "lang": "fr",
+    "kind": "poster",
+    "split": "heldout",
+    "truth": "CANADIENS-FRANÇAIS ENROLEZ-VOUS! REFORMEZ LES RÉGIMENTS DE VOLTIGEURS DE SALABERRY"
+  }
+]
