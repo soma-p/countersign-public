@@ -2,7 +2,7 @@
 
 A marketing compliance review desk for ClearPath Financial (a fictional consumer lender: personal loans, credit cards, mortgage prequalification). It replaces the team's Excel tracker and email threads.
 
-**Live demo:** _URL added after deploy_ · Use the name in the top right to switch between submitter, reviewer and compliance lead. "Reset demo data" is in the same menu.
+**Live demo:** https://countersign.pranavsoma11.workers.dev · Use the name in the top right to switch between submitter, reviewer and compliance lead. "Reset demo data" is in the same menu.
 
 ## The problem, briefly
 

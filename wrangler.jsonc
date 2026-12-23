@@ -12,7 +12,7 @@
     {
       "binding": "DB",
       "database_name": "countersign",
-      "database_id": "REPLACED_BY_SCRIPTS_DEPLOY_SH",
+      "database_id": "b6e9ec3f-da0b-43c4-abb4-9428fd367f4a",
       "migrations_dir": "migrations"
     }
   ],
