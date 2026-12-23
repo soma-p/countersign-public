@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Countersign mood board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  body { margin: 0; background: #f6f6f3; color: #15171c; font: 14px/1.5 'IBM Plex Sans', sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 48px 32px 80px; }
+  h1 { font-size: 28px; font-weight: 600; margin: 0 0 4px; letter-spacing: -0.01em; }
+  h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #80858f; margin: 48px 0 14px; font-weight: 600; }
+  .sub { color: #4a4f5c; max-width: 70ch; }
+  .grid { display: grid; gap: 16px; }
+  .g4 { grid-template-columns: repeat(4, 1fr); } .g3 { grid-template-columns: repeat(3, 1fr); } .g2 { grid-template-columns: 1fr 1fr; }
+  .card { background: #fff; border: 1px solid #e3e3de; border-radius: 6px; padding: 18px; }
+  .sw { height: 64px; border-radius: 4px; margin-bottom: 10px; border: 1px solid rgba(0,0,0,.06); }
+  .mono { font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #4a4f5c; }
+  .ref b { display: block; margin-bottom: 4px; }
+  .ref p { margin: 0; color: #4a4f5c; font-size: 13px; }
+  .ref .take { margin-top: 10px; font-size: 13px; }
+  .no { color: #b42318; } .yes { color: #1d6b47; }
+  .chip { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 3px; font-size: 11.5px; font-weight: 500; margin-right: 6px; }
+  .copy { font-size: 16px; line-height: 1.7; max-width: 62ch; }
+  .hl-b { background: #fcedeb; box-shadow: inset 0 -2px 0 #b42318; }
+  .hl-w { background: #fdf3e1; box-shadow: inset 0 -2px 0 #a15c07; }
+  ins { background: #e8f3ec; text-decoration: underline; text-decoration-color: #1d6b47; text-underline-offset: 3px; }
+  del { background: #fcedeb; text-decoration-color: #b42318; }
+  .stamp { display: inline-block; border: 2px solid #1d6b47; color: #1d6b47; border-radius: 4px; padding: 8px 14px; font-family: 'IBM Plex Mono', monospace; transform: rotate(-2deg); text-align: center; }
+  .stamp b { display: block; font-size: 18px; letter-spacing: .04em; }
+  .stamp span { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+  .btn { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 4px; border: 1px solid #d2d2cc; background: #fff; font: 500 13px 'IBM Plex Sans'; margin-right: 8px; }
+  .btn.p { background: #15171c; color: #fff; border-color: #15171c; }
+  ul { margin: 6px 0 0; padding-left: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Countersign: mood board</h1>
+  <p class="sub">A working tool a compliance analyst keeps open all day, and that an examiner might see in a screen share. Calm, dense, exact. It should read like a well-kept ledger, and nothing like a startup landing page.</p>
+
+  <h2>References</h2>
+  <div class="grid g3">
+    <div class="card ref"><b>GitHub pull request review</b><p>Inline comments on exact lines, resolved and open threads, "changes requested" as a real state, diffs, a full timeline.</p><div class="take yes">Take: the whole review model.</div></div>
+    <div class="card ref"><b>Linear</b><p>One-line rows that carry status, priority and owner. Quiet chrome so the content leads.</p><div class="take yes">Take: density and restraint.</div><div class="take no">Leave: dark theme, purple accent.</div></div>
+    <div class="card ref"><b>Stripe Dashboard</b><p>Real tables, typographic hierarchy instead of boxes, monospace for IDs and amounts.</p><div class="take yes">Take: tables and mono IDs.</div><div class="take no">Leave: marketing-site gradients.</div></div>
+    <div class="card ref"><b>Grammarly / Docs suggestions</b><p>Underlined spans linked to an explanation in the margin, with accept and dismiss.</p><div class="take yes">Take: span highlights and margin cards.</div><div class="take no">Leave: scores and celebrations.</div></div>
+    <div class="card ref"><b>Word track changes, legal redlines</b><p>Strikethrough for removed, underline for inserted. Reviewers already read this fluently.</p><div class="take yes">Take: the diff vocabulary.</div></div>
+    <div class="card ref"><b>eCFR, Federal Register, approval slips</b><p>Citations written the way counsel writes them. A stamped approval with an ID and a date.</p><div class="take yes">Take: citation format and the approval stamp.</div></div>
+  </div>
+
+  <h2>Colour: only for state</h2>
+  <div class="grid g4">
+    <div><div class="sw" style="background:#15171c"></div><b>Ink</b><div class="mono">#15171C · text, primary buttons</div></div>
+    <div><div class="sw" style="background:#f6f6f3"></div><b>Canvas</b><div class="mono">#F6F6F3 · behind panels</div></div>
+    <div><div class="sw" style="background:#fff"></div><b>Paper</b><div class="mono">#FFFFFF · panels</div></div>
+    <div><div class="sw" style="background:#e3e3de"></div><b>Line</b><div class="mono">#E3E3DE · borders</div></div>
+    <div><div class="sw" style="background:#b42318"></div><b>Blocking</b><div class="mono">#B42318 on #FCEDEB</div></div>
+    <div><div class="sw" style="background:#a15c07"></div><b>Warning</b><div class="mono">#A15C07 on #FDF3E1</div></div>
+    <div><div class="sw" style="background:#3e5a7a"></div><b>Advisory</b><div class="mono">#3E5A7A on #EDF2F7</div></div>
+    <div><div class="sw" style="background:#1d6b47"></div><b>Approved</b><div class="mono">#1D6B47 on #E8F3EC</div></div>
+  </div>
+
+  <h2>Type</h2>
+  <div class="grid g2">
+    <div class="card"><div style="font-size:28px;font-weight:600;letter-spacing:-.01em">IBM Plex Sans</div><p class="sub">Built for IBM's enterprise software. Institutional without being stiff, and not the default every template ships with.</p><div>400 · <b style="font-weight:500">500</b> · <b>600</b></div></div>
+    <div class="card"><div style="font-size:28px;font-family:'IBM Plex Mono'">CP-26-0142</div><p class="sub">IBM Plex Mono for approval IDs, citations and counts.</p><div class="mono">12 CFR 1026.24(d)(1)(iii)</div></div>
+  </div>
+
+  <h2>Components</h2>
+  <div class="grid g2">
+    <div class="card">
+      <div class="copy">Consolidate your card debt. <span class="hl-w">Checking your rate won't affect your credit score.</span> Payments as low as <span class="hl-b">$289/mo</span>.</div>
+      <p class="mono" style="margin-top:14px">Findings highlight the exact span, coloured by severity.</p>
+    </div>
+    <div class="card">
+      <div class="copy">Earn 2% cash back on <del>every</del> <ins>eligible</ins> <del>purchase.</del> <ins>purchases (see rewards terms).</ins></div>
+      <p class="mono" style="margin-top:14px">Round two shows only what changed.</p>
+    </div>
+    <div class="card">
+      <span class="chip" style="background:#fcedeb;color:#b42318">Blocking</span><span class="chip" style="background:#fdf3e1;color:#a15c07">Warning</span><span class="chip" style="background:#edf2f7;color:#3e5a7a">Advisory</span><span class="chip" style="background:#e8f3ec;color:#1d6b47">Approved</span>
+      <div style="margin-top:16px"><span class="btn p">Request changes</span><span class="btn">Accept explanation</span></div>
+      <p class="mono" style="margin-top:14px">Buttons are verbs. Sentence case.</p>
+    </div>
+    <div class="card" style="display:flex;gap:20px;align-items:center">
+      <span class="stamp"><span>Approved</span><b>CP-26-0142</b></span>
+      <p class="mono">The approval slip is the one place with a little character.</p>
+    </div>
+  </div>
+
+  <h2>Not this</h2>
+  <div class="card">
+    <ul>
+      <li>Sparkle icons, "AI-powered", "copilot" language</li>
+      <li>Gradients, glassmorphism, coloured drop shadows</li>
+      <li>A grid of feature cards on the home screen</li>
+      <li>Pill-shaped everything, emoji in the UI</li>
+      <li>Vague findings ("may be non-compliant"). Every flag names the text, the rule and the fix.</li>
+    </ul>
+  </div>
+</main>
+</body>
+</html>

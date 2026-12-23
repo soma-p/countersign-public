@@ -1,0 +1,23 @@
+# Problems and candidate solutions
+
+Each problem from the research is listed with the options we considered and the one we built. "Throughput" here means approved pieces per reviewer per week, and the two things that drive it are **reviewer minutes per round** and **number of rounds per piece**.
+
+| # | Problem | Effect on throughput | Options considered | Chosen |
+|---|---|---|---|---|
+| P1 | Submissions arrive by email with missing context (product, channel, launch date, affiliate) | A whole round is spent asking for basics | (a) Email template, (b) intake form with required fields, (c) parse emails automatically | **(b)** A structured intake form. Required fields cost the submitter a minute and save a round. Email parsing is fragile and keeps the inbox as the system of record. |
+| P2 | Reviewers find mechanical issues by reading every word | Most of each review's minutes go to lookups a machine can do | (a) Checklist per product, (b) deterministic rule engine, (c) LLM review, (d) rule engine plus optional LLM | **(b)**, run at submission. Every flag cites a rule and points at the exact text, so it is explainable to an examiner. See ADR 0003. An LLM pass is a later addition, not a replacement. |
+| P3 | Submitters learn about mechanical issues days later, from a reviewer | Adds a round per piece | (a) Training, (b) show the same checks to the submitter before they submit | **(b)** The pre-check runs as the submitter types. Blocking issues must be fixed or explained before the piece enters the queue. This is the largest lever on rounds per piece. |
+| P4 | No real queue: no priority, owner or SLA | Urgent items jump by escalation; everything else ages | (a) Sort the spreadsheet, (b) queue with risk tier, due date and owner | **(b)** Risk tier is computed from product, channel, affiliate status and open flags. Due date comes from the requested launch date and an SLA per tier. Overdue and due-soon are visible at a glance. |
+| P5 | Each round restarts the reviewer from page one | Round 2 and 3 cost almost as much as round 1 | (a) Ask submitters to highlight changes, (b) compute a diff between versions | **(b)** Word-level diff against the previous version, with the reviewer's earlier comments carried forward and shown as resolved or still open. |
+| P6 | Feedback is scattered across email, PDF notes and chat | Lost comments, repeated comments, arguments about which version | (a) Shared folder, (b) comments anchored to text in the tool | **(b)** Comments are anchored to a quoted span of the content, have a required/suggestion type, and must be resolved before approval. |
+| P7 | Standard disclosures are retyped (and mistyped) every time | Rounds spent fixing disclosure wording | (a) A Word doc of approved language, (b) a library the submitter inserts from, which the rule engine recognises | **(b)** A disclosure library by product and channel. Inserting one clears the matching flag. |
+| P8 | No record of who approved what version | Exam prep is reconstruction from mailboxes | (a) Keep PDFs in a folder, (b) append-only event log and a frozen approved version with an approval ID | **(b)** Every action is an event. Approval freezes the version, assigns an ID (e.g. `CP-26-0142`) that marketing prints on the piece, and sets an expiry for re-review. |
+| P9 | Recurring mistakes are invisible | Same rounds repeat every month | (a) Quarterly manual review of the tracker, (b) metrics from structured data | **(b)** A dashboard: cycle time, rounds per piece, queue aging, and the most frequent flags by team and by affiliate, so training targets the actual causes. |
+| P10 | Affiliate creative is a blind spot | Regulatory risk more than throughput | (a) Separate affiliate inbox, (b) affiliates submit through the same intake with their partner tagged, (c) crawl affiliate sites | **(b)** for this build. Partner is a first-class field, affiliate pieces get a higher risk tier, and the dashboard reports per partner. Crawling live affiliate pages is noted as the next step. |
+
+## What we deliberately did not build
+
+- **Image, PDF and video analysis.** Real submissions are often files. We accept the copy as text (which is how most of these pieces start: a doc or a brief) and note the asset link. OCR and visual checks are future work; the review model does not change when they are added.
+- **SSO and permissions management.** The demo uses role switching. Real deployment would sit behind the company IdP. See ADR 0005.
+- **Integrations** (Workfront, Figma, Google Docs). Valuable, but not where the bottleneck is.
+- **Live monitoring of published pages.** The right next step for affiliates; out of scope for one day.

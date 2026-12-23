@@ -1,0 +1,121 @@
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+
+async function as(page: Page, user: string, path: string) {
+  await page.goto('/');
+  await page.evaluate((u) => localStorage.setItem('countersign.user', u), user);
+  await page.goto(path);
+}
+
+test.beforeEach(async ({ request }) => {
+  await request.post('/api/admin/reset');
+});
+
+test('submitter: the pre-check blocks, the library fixes, submission lands in the queue', async ({ page }) => {
+  await as(page, 'u_dana', '/new');
+  await page.getByTestId('title').fill('E2E consolidation page');
+  await page.getByTestId('copy').fill('Consolidate your debt. Guaranteed approval! Payments as low as $289/mo.');
+
+  const precheck = page.getByTestId('precheck');
+  await expect(precheck).toContainText('Guaranteed approval claim');
+  await expect(precheck).toContainText('Payment amount without APR and terms');
+  await expect(page.getByTestId('submit')).toBeDisabled();
+
+  // Fix the claim by editing, the payment trigger by inserting library language.
+  await page.getByTestId('copy').fill('Consolidate your debt into one payment. Payments as low as $289/mo.');
+  await precheck.getByRole('button', { name: /Insert “Personal loan APR range/ }).first().click();
+  await precheck.getByRole('button', { name: /Insert “Subject to credit approval/ }).first().click();
+  await expect(precheck).toContainText('No issues found');
+  await page.getByTestId('submit').click();
+
+  await expect(page.getByRole('heading', { name: /E2E consolidation page/ })).toBeVisible();
+  await expect(page.getByText(/after fixing \d+ issues? the pre-check caught/)).toBeVisible();
+
+  await as(page, 'u_priya', '/queue');
+  await expect(page.getByTestId('queue')).toContainText('E2E consolidation page');
+});
+
+test('reviewer: comment on a selection, request changes; submitter revises; reviewer sees the diff and approves', async ({ page }) => {
+  await as(page, 'u_dana', '/new');
+  await page.getByTestId('title').fill('E2E card web module');
+  await page.getByTestId('product').selectOption('card');
+  await page.getByTestId('copy').fill(
+    'Earn 2% cash back on every purchase. No annual fee. 19.24% to 29.24% variable APR. This APR will vary with the market based on the Prime Rate. Subject to credit approval.',
+  );
+  await expect(page.getByTestId('precheck')).toContainText('No issues found');
+  await page.getByTestId('submit').click();
+  await expect(page).toHaveURL(/\/s\/sub_/);
+  const url = page.url();
+
+  // Reviewer selects "on every purchase" and adds a required change.
+  await as(page, 'u_priya', new URL(url).pathname);
+  await page.getByTestId('doc').evaluate((el) => {
+    const text = el.textContent ?? '';
+    const i = text.indexOf('on every purchase');
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let pos = 0;
+    let node: Node | null;
+    const range = document.createRange();
+    while ((node = walker.nextNode())) {
+      const len = node.textContent!.length;
+      if (pos + len > i) {
+        range.setStart(node, i - pos);
+        range.setEnd(node, i - pos + 'on every purchase'.length);
+        break;
+      }
+      pos += len;
+    }
+    const sel = window.getSelection()!;
+    sel.removeAllRanges();
+    sel.addRange(range);
+    el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+  });
+  const pop = page.getByRole('dialog', { name: 'Comment on selection' });
+  await pop.getByRole('textbox').fill('Rewards exclude balance transfers. Say "eligible purchases".');
+  await pop.getByRole('button', { name: 'Comment' }).click();
+  await expect(page.getByTestId('comments')).toContainText('1 required change open');
+
+  // Approval is gated while the required change is open.
+  const decision = page.getByTestId('decision');
+  await decision.getByRole('radio', { name: 'Approve', exact: true }).check();
+  await expect(decision.getByRole('alert')).toContainText('1 required change open');
+  await decision.getByRole('radio', { name: 'Request changes' }).check();
+  await decision.getByRole('button', { name: 'Request changes' }).click();
+  await expect(page.getByText('Changes requested', { exact: false }).first()).toBeVisible();
+
+  // Submitter revises.
+  await as(page, 'u_dana', new URL(url).pathname + '/revise');
+  await expect(page.getByText('What the reviewer asked for')).toBeVisible();
+  const copy = page.getByTestId('copy');
+  await copy.fill((await copy.inputValue()).replace('on every purchase', 'on eligible purchases'));
+  await expect(page.getByText('Quoted text changed')).toBeVisible();
+  await page.getByTestId('submit').click();
+  await expect(page.getByRole('button', { name: /Version 2/ })).toBeVisible();
+
+  // Reviewer sees the word diff, resolves, approves.
+  await as(page, 'u_priya', new URL(url).pathname);
+  const doc = page.getByTestId('doc');
+  await expect(doc.locator('ins.ins').first()).toHaveText('eligible');
+  await expect(doc.locator('del.del').first()).toHaveText('every');
+  await page.getByTestId('comments').getByRole('button', { name: 'Resolve' }).click();
+  await decision.getByRole('radio', { name: 'Approve', exact: true }).check();
+  await decision.getByRole('button', { name: 'Approve version 2' }).click();
+  await expect(page.getByText(/Approved as CP-\d{2}-\d{4}/)).toBeVisible();
+
+  await page.getByRole('link', { name: 'Approval record' }).click();
+  await expect(page.getByTestId('record')).toContainText('on eligible purchases');
+});
+
+test('lead: insights and the rule reference load', async ({ page }) => {
+  await as(page, 'u_elena', '/insights');
+  await expect(page.getByTestId('kpis')).toContainText('Rounds per approval');
+  await expect(page.getByText('Most frequent first-draft issues')).toBeVisible();
+  await page.goto('/library#rules');
+  await expect(page.getByText('12 CFR 1026.16(g)')).toBeVisible();
+});
+
+test('submitters cannot reach the review queue', async ({ page }) => {
+  await as(page, 'u_jordan', '/queue');
+  await expect(page).toHaveURL(/\/mine$/);
+  await expect(page.getByRole('link', { name: 'Review queue' })).toHaveCount(0);
+});
