@@ -113,6 +113,7 @@ export async function getSubmission(db: D1Database, id: string): Promise<Submiss
         justifications: j(v.justifications, {}),
         intakeCaught: j(v.intake_caught, []),
         note: v.note,
+        sourceFile: v.source_file ?? '',
         createdAt: v.created_at,
         createdBy: v.created_by,
       }),
@@ -175,6 +176,14 @@ export interface NewSubmission {
   justifications?: Record<string, string>;
   /** Rule ids that fired while drafting and were fixed before submitting. */
   intakeCaught?: string[];
+  /** Name of the uploaded file the copy was read from. The file itself is not sent. */
+  sourceFile?: string;
+}
+
+/** Keeps the bare file name only: no path, no unbounded length. */
+export function cleanFileName(v: unknown): string {
+  if (typeof v !== 'string') return '';
+  return (v.split(/[\\/]/).pop() ?? '').trim().slice(0, 200);
 }
 
 function validateJustifications(findings: Finding[], justifications: Record<string, string>) {
@@ -234,9 +243,9 @@ export async function createSubmission(db: D1Database, actor: User, input: NewSu
       ),
     db
       .prepare(
-        'INSERT INTO versions (submission_id, number, content, findings, justifications, intake_caught, note, created_at, created_by) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO versions (submission_id, number, content, findings, justifications, intake_caught, note, created_at, created_by, source_file) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?)',
       )
-      .bind(id, input.content, JSON.stringify(findings), JSON.stringify(justifications), JSON.stringify(caught), '', iso(now), actor.id),
+      .bind(id, input.content, JSON.stringify(findings), JSON.stringify(justifications), JSON.stringify(caught), '', iso(now), actor.id, cleanFileName(input.sourceFile)),
     event(db, id, 'submitted', actor.id, { version: 1, findings: findings.length, tier: risk.tier, caughtAtIntake: caught.length }, now),
   ]);
   return id;
@@ -246,7 +255,7 @@ export async function resubmit(
   db: D1Database,
   actor: User,
   id: string,
-  input: { content: string; justifications?: Record<string, string>; note?: string },
+  input: { content: string; justifications?: Record<string, string>; note?: string; sourceFile?: string },
   now = new Date(),
 ) {
   const s = await getSubmission(db, id);
@@ -271,9 +280,9 @@ export async function resubmit(
   await db.batch([
     db
       .prepare(
-        'INSERT INTO versions (submission_id, number, content, findings, justifications, note, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO versions (submission_id, number, content, findings, justifications, note, created_at, created_by, source_file) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       )
-      .bind(id, number, input.content, JSON.stringify(findings), JSON.stringify(justifications), input.note ?? '', iso(now), actor.id),
+      .bind(id, number, input.content, JSON.stringify(findings), JSON.stringify(justifications), input.note ?? '', iso(now), actor.id, cleanFileName(input.sourceFile)),
     db
       .prepare(
         `UPDATE submissions SET status = 'in_review', current_version = ?, risk_tier = ?, risk_score = ?, risk_reasons = ?, due_at = ?, updated_at = ? WHERE id = ?`,

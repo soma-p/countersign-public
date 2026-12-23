@@ -70,6 +70,6 @@ Creates the D1 database if needed, applies migrations, builds and deploys to `co
 
 ## Not in scope (and what comes next)
 
-Image, PDF and live-page analysis; SSO; Workfront and Figma integrations; scheduled monitoring of affiliate pages; state-specific rules; notifications. The order and reasoning are in [docs/05-architecture.md](docs/05-architecture.md#what-i-would-do-next-in-order).
+Live-page analysis; OCR of scanned PDFs (PDF text and images are read in the browser, see [docs/05-architecture.md](docs/05-architecture.md)); SSO; Workfront and Figma integrations; scheduled monitoring of affiliate pages; state-specific rules; notifications. The order and reasoning are in [docs/05-architecture.md](docs/05-architecture.md#what-i-would-do-next-in-order).
 
 All data is fictional. The demo has no authentication; anyone with the link can switch personas and reset the data.

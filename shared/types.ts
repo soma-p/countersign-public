@@ -82,6 +82,8 @@ export interface Version {
   justifications: Record<string, string>;
   intakeCaught: string[];
   note: string;
+  /** File name the copy was read from, if it was uploaded. */
+  sourceFile: string;
   createdAt: string;
   createdBy: string;
 }

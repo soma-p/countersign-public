@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
 
 async function as(page: Page, user: string, path: string) {
   await page.goto('/');
@@ -33,6 +34,31 @@ test('submitter: the pre-check blocks, the library fixes, submission lands in th
 
   await as(page, 'u_priya', '/queue');
   await expect(page.getByTestId('queue')).toContainText('E2E consolidation page');
+});
+
+test('submitter: uploads a PDF, its text fills the copy field, the pre-check runs on it, and only the file name is recorded', async ({ page, request }) => {
+  await as(page, 'u_dana', '/new');
+  await page.getByTestId('title').fill('E2E uploaded loan page');
+  await page.getByTestId('upload').setInputFiles(fileURLToPath(new URL('./fixtures/intake-sample.pdf', import.meta.url)));
+
+  await expect(page.getByTestId('source')).toContainText('intake-sample.pdf');
+  await expect(page.getByTestId('source')).toContainText('2 pages');
+  const copy = page.getByTestId('copy');
+  await expect(copy).toHaveValue(/APRs from 8\.99% to 35\.99%/);
+  await expect(copy).toHaveValue(/Subject to credit approval\./);
+
+  // The extracted text is ordinary copy: the submitter can edit it before submitting.
+  await copy.fill((await copy.inputValue()).replace('Personal loans', 'Personal loans for you'));
+  await expect(page.getByTestId('precheck')).toContainText('No issues found');
+  await page.getByTestId('submit').click();
+  await expect(page).toHaveURL(/\/s\/sub_/);
+
+  // The server keeps the file name on the version, and nothing else from the file.
+  const id = new URL(page.url()).pathname.split('/').pop();
+  const detail = await request.get(`/api/submissions/${id}`, { headers: { 'x-user': 'u_dana' } });
+  const body = await detail.json();
+  expect(body.versions[0].sourceFile).toBe('intake-sample.pdf');
+  expect(body.versions[0].content).toContain('Personal loans for you from ClearPath Financial.');
 });
 
 test('reviewer: comment on a selection, request changes; submitter revises; reviewer sees the diff and approves', async ({ page }) => {

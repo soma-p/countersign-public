@@ -44,7 +44,7 @@ Browser (React SPA)                        Cloudflare Worker                    
 ## What I would do next, in order
 
 1. **SSO** through the company IdP; map IdP groups to roles.
-2. **File intake**: extract text from PDF, images (OCR) and HTML so the same rules run on design files; keep the original file with each version.
+2. **File intake**: PDF text and image OCR now run in the browser and only the file name is recorded on the version (originals are not stored, by choice). Still to do: HTML, and OCR of scanned PDF pages.
 3. **LLM suggestions** for judgment-type issues (net impression, tone, imagery), shown as advisory and never as blocking (ADR 0003).
 4. **Affiliate monitoring**: fetch partners' live pages on a schedule, diff against the approved version, open a finding when they drift.
 5. **State rules** as data, scoped by the states a campaign targets.

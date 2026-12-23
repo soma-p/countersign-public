@@ -22,9 +22,11 @@
     "@fontsource/ibm-plex-sans": "^5.3.1",
     "diff": "^9.0.0",
     "hono": "^5.0.5",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.8"
+    "react-router-dom": "^7.18.8",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.2.3",

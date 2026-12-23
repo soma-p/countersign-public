@@ -8,6 +8,7 @@ import { scoreRisk, dueDate } from '../../shared/risk';
 import { CHANNELS, PRODUCTS } from '../../shared/types';
 import type { Channel, Product, SubmissionDetail } from '../../shared/types';
 import { longDate } from '../format';
+import { extractText } from '../extract';
 
 const inTwoWeeks = () => {
   const d = new Date(Date.now() + 14 * 86_400_000);
@@ -35,6 +36,10 @@ export default function NewSubmission() {
   const [libOpen, setLibOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [source, setSource] = useState<{ name: string; pages: number; kind: 'pdf' | 'image' } | null>(null);
+  const [reading, setReading] = useState('');
+  const [readError, setReadError] = useState('');
+  const fileIn = useRef<HTMLInputElement>(null);
   const seen = useRef(new Set<string>());
 
   useEffect(() => {
@@ -74,6 +79,22 @@ export default function NewSubmission() {
     setLibOpen(false);
   };
 
+  /** Reads the copy out of a PDF or image in the browser. Fills an empty copy field, or adds below what is there. */
+  const readFile = async (f: File) => {
+    setReadError('');
+    setReading('Starting');
+    try {
+      const r = await extractText(f, (p) => setReading(`${p.label} ${Math.round(p.fraction * 100)}%`));
+      setContent((prev) => (prev.trim() ? `${prev.replace(/\s*$/, '')}\n\n${r.text}` : r.text));
+      setSource({ name: f.name, pages: r.pages, kind: r.kind });
+    } catch (e) {
+      setReadError((e as Error).message);
+    } finally {
+      setReading('');
+      if (fileIn.current) fileIn.current.value = '';
+    }
+  };
+
   const selectSpan = (start: number, end: number) => {
     const el = ta.current;
     if (!el) return;
@@ -91,8 +112,19 @@ export default function NewSubmission() {
     try {
       const caught = [...seen.current].filter((r) => !findings.some((f) => f.ruleId === r));
       const s = revising
-        ? await api.revise(id!, { content, justifications: relevant, note })
-        : await api.create({ title, product, channel, partnerId: partnerId || null, launchDate, assetUrl, content, justifications: relevant, intakeCaught: caught });
+        ? await api.revise(id!, { content, justifications: relevant, note, sourceFile: source?.name ?? '' })
+        : await api.create({
+            title,
+            product,
+            channel,
+            partnerId: partnerId || null,
+            launchDate,
+            assetUrl,
+            content,
+            justifications: relevant,
+            intakeCaught: caught,
+            sourceFile: source?.name ?? '',
+          });
       toast(revising ? `Version ${s.currentVersion} submitted` : `${s.ref} submitted for review`);
       nav(`/s/${s.id}`);
     } catch (e) {
@@ -175,7 +207,18 @@ export default function NewSubmission() {
               <div className="field full">
                 <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span>Copy</span>
-                  <span style={{ position: 'relative' }}>
+                  <span style={{ position: 'relative', display: 'flex', gap: 8 }}>
+                    <input
+                      ref={fileIn}
+                      type="file"
+                      accept="application/pdf,image/png,image/jpeg,image/webp"
+                      hidden
+                      data-testid="upload"
+                      onChange={(e) => e.target.files?.[0] && readFile(e.target.files[0])}
+                    />
+                    <button type="button" className="btn sm" onClick={() => fileIn.current?.click()} disabled={!!reading}>
+                      {reading ? reading : 'Upload PDF or image'}
+                    </button>
                     <button type="button" className="btn sm" onClick={() => setLibOpen(!libOpen)} aria-expanded={libOpen}>
                       Insert from library
                     </button>
@@ -207,6 +250,22 @@ export default function NewSubmission() {
                   />
                 </div>
                 <span className="hint">{content.trim() ? `${content.trim().split(/\s+/).length} words` : 'Plain text. Note image-only elements, such as a logo, in brackets.'}</span>
+                {source && (
+                  <div className="small muted" style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6 }} data-testid="source">
+                    <span>
+                      Read from <span className="mono">{source.name}</span> ·{' '}
+                      {source.kind === 'pdf' ? `${source.pages} page${source.pages > 1 ? 's' : ''}` : 'image, read with OCR. Check the text against the image'}
+                    </span>
+                    <button type="button" className="btn sm ghost" onClick={() => setSource(null)}>
+                      Clear file name
+                    </button>
+                  </div>
+                )}
+                {readError && (
+                  <div className="small" style={{ color: 'var(--block)', marginTop: 6 }} role="alert">
+                    {readError}
+                  </div>
+                )}
               </div>
               {revising && (
                 <label className="field full">
