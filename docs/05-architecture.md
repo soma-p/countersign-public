@@ -44,7 +44,7 @@ Browser (React SPA)                        Cloudflare Worker                    
 ## What I would do next, in order
 
 1. **SSO** through the company IdP; map IdP groups to roles.
-2. **File intake**: PDF text and image OCR now run in the browser and only the file name is recorded on the version (originals are not stored, by choice). Still to do: HTML, and OCR of scanned PDF pages.
+2. **File intake**: PDF text and image OCR run in the browser and only the file name is recorded on the version (originals are not stored, by choice). OCR is served from our own origin, flags words it is unsure of and number-shaped tokens that look misread, and an image-sourced version is refused until the submitter confirms the text against the image. Reviewers see the source on each version. Still to do: HTML, and OCR of scanned PDF pages.
 3. **LLM suggestions** for judgment-type issues (net impression, tone, imagery), shown as advisory and never as blocking (ADR 0003).
 4. **Affiliate monitoring**: fetch partners' live pages on a schedule, diff against the approved version, open a finding when they drift.
 5. **State rules** as data, scoped by the states a campaign targets.

@@ -84,6 +84,10 @@ export interface Version {
   note: string;
   /** File name the copy was read from, if it was uploaded. */
   sourceFile: string;
+  /** 'pdf' or 'image' when the copy was read from an upload; '' when typed or pasted. */
+  sourceKind: 'pdf' | 'image' | '';
+  /** For image sources: the submitter confirmed the text against the image. */
+  sourceChecked: boolean;
   createdAt: string;
   createdBy: string;
 }

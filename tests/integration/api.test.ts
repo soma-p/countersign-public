@@ -168,6 +168,45 @@ describe('review lifecycle', () => {
   });
 });
 
+describe('file intake source checks', () => {
+  const base = {
+    title: 'OCR listing',
+    product: 'loan',
+    channel: 'web',
+    partnerId: null,
+    launchDate: '2027-03-01',
+    content: CLEAN_LOAN,
+    sourceFile: 'banner.png',
+    sourceKind: 'image',
+  };
+
+  it('refuses image-sourced copy until the submitter checks it, then records the source on the version', async () => {
+    const refused = await call('POST', '/api/submissions', 'u_dana', base);
+    expect(refused.status).toBe(400);
+    expect(refused.data.error).toMatch(/Check the text read from the image/);
+
+    const ok = await call<SubmissionDetail>('POST', '/api/submissions', 'u_dana', { ...base, sourceChecked: true });
+    expect(ok.status).toBe(201);
+    const v = ok.data.versions[0];
+    expect(v.sourceKind).toBe('image');
+    expect(v.sourceChecked).toBe(true);
+    expect(v.sourceFile).toBe('banner.png');
+  });
+
+  it('keeps only the bare file name and ignores an unknown source kind', async () => {
+    const { status, data } = await call<SubmissionDetail>('POST', '/api/submissions', 'u_dana', {
+      ...base,
+      sourceFile: '/tmp/private/offer.pdf',
+      sourceKind: 'docx',
+      sourceChecked: true,
+    });
+    expect(status).toBe(201);
+    expect(data.versions[0].sourceFile).toBe('offer.pdf');
+    expect(data.versions[0].sourceKind).toBe('');
+    expect(data.versions[0].sourceChecked).toBe(false);
+  });
+});
+
 describe('audit and library', () => {
   it('refuses to edit an event row', async () => {
     await expect(env.DB.prepare("UPDATE events SET type = 'x' WHERE id = 1").run()).rejects.toThrow(/append-only/);

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
+import { renderPng } from './ocr-render';
 
 async function as(page: Page, user: string, path: string) {
   await page.goto('/');
@@ -59,6 +60,38 @@ test('submitter: uploads a PDF, its text fills the copy field, the pre-check run
   const body = await detail.json();
   expect(body.versions[0].sourceFile).toBe('intake-sample.pdf');
   expect(body.versions[0].content).toContain('Personal loans for you from ClearPath Financial.');
+});
+
+test('submitter: an image is read with OCR; submit waits for the check; the reviewer sees the source', async ({ page, request }) => {
+  test.setTimeout(150_000);
+  const png = await renderPng(page, [
+    'Personal loans from ClearPath Financial.',
+    'APRs from 8.99% to 35.99%, terms from 24 to 60 months.',
+    'Subject to credit approval.',
+  ]);
+  await as(page, 'u_dana', '/new');
+  await page.getByTestId('title').fill('E2E uploaded image page');
+  await page.getByTestId('upload').setInputFiles({ name: 'offer-banner.png', mimeType: 'image/png', buffer: png });
+
+  await expect(page.getByTestId('source')).toContainText('offer-banner.png', { timeout: 120_000 });
+  await expect(page.getByTestId('copy')).toHaveValue(/8\.99%/);
+  await expect(page.getByTestId('ocr-check')).toBeVisible();
+  await expect(page.getByTestId('submit')).toBeDisabled();
+  await expect(page.getByTestId('submit').locator('xpath=..')).toContainText('Check the text against the image to submit.');
+
+  await page.getByTestId('ocr-checked').check();
+  await expect(page.getByTestId('precheck')).toContainText('No issues found');
+  await page.getByTestId('submit').click();
+  await expect(page).toHaveURL(/\/s\/sub_/);
+
+  const id = new URL(page.url()).pathname.split('/').pop();
+  const body = await (await request.get(`/api/submissions/${id}`, { headers: { 'x-user': 'u_dana' } })).json();
+  expect(body.versions[0].sourceKind).toBe('image');
+  expect(body.versions[0].sourceChecked).toBe(true);
+  expect(body.versions[0].sourceFile).toBe('offer-banner.png');
+
+  await as(page, 'u_priya', `/s/${id}`);
+  await expect(page.getByTestId('source-chip')).toContainText('OCR text from offer-banner.png, checked by the submitter');
 });
 
 test('reviewer: comment on a selection, request changes; submitter revises; reviewer sees the diff and approves', async ({ page }) => {

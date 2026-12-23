@@ -8,3 +8,5 @@ dist
 test-results
 playwright-report
 shoot.tmp.mjs
+
+public/ocr

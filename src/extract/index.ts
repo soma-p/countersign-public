@@ -11,9 +11,15 @@ export interface Progress {
   fraction: number;
 }
 
-export interface Extracted {
+/** What a reader returns before the wrapper adds the kind. */
+export interface Read {
   text: string;
   pages: number;
+  /** Tokens the reader was unsure of or that look wrong as numbers. Empty for PDFs with a text layer. */
+  suspects: string[];
+}
+
+export interface Extracted extends Read {
   kind: ExtractKind;
 }
 

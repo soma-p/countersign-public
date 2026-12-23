@@ -36,7 +36,8 @@ export default function NewSubmission() {
   const [libOpen, setLibOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [source, setSource] = useState<{ name: string; pages: number; kind: 'pdf' | 'image' } | null>(null);
+  const [source, setSource] = useState<{ name: string; pages: number; kind: 'pdf' | 'image'; suspects: string[] } | null>(null);
+  const [checked, setChecked] = useState(false);
   const [reading, setReading] = useState('');
   const [readError, setReadError] = useState('');
   const fileIn = useRef<HTMLInputElement>(null);
@@ -86,7 +87,8 @@ export default function NewSubmission() {
     try {
       const r = await extractText(f, (p) => setReading(`${p.label} ${Math.round(p.fraction * 100)}%`));
       setContent((prev) => (prev.trim() ? `${prev.replace(/\s*$/, '')}\n\n${r.text}` : r.text));
-      setSource({ name: f.name, pages: r.pages, kind: r.kind });
+      setSource({ name: f.name, pages: r.pages, kind: r.kind, suspects: r.suspects });
+      setChecked(false);
     } catch (e) {
       setReadError((e as Error).message);
     } finally {
@@ -108,11 +110,16 @@ export default function NewSubmission() {
   const submit = async () => {
     setBusy(true);
     setError('');
+    const sourceFields = {
+      sourceFile: source?.name ?? '',
+      sourceKind: source?.kind ?? '',
+      sourceChecked: source?.kind === 'image' && checked,
+    };
     const relevant = Object.fromEntries(Object.entries(just).filter(([k, v]) => findings.some((f) => f.ruleId === k) && v.trim()));
     try {
       const caught = [...seen.current].filter((r) => !findings.some((f) => f.ruleId === r));
       const s = revising
-        ? await api.revise(id!, { content, justifications: relevant, note, sourceFile: source?.name ?? '' })
+        ? await api.revise(id!, { content, justifications: relevant, note, ...sourceFields })
         : await api.create({
             title,
             product,
@@ -123,7 +130,7 @@ export default function NewSubmission() {
             content,
             justifications: relevant,
             intakeCaught: caught,
-            sourceFile: source?.name ?? '',
+            ...sourceFields,
           });
       toast(revising ? `Version ${s.currentVersion} submitted` : `${s.ref} submitted for review`);
       nav(`/s/${s.id}`);
@@ -145,7 +152,9 @@ export default function NewSubmission() {
       </div>
     );
 
-  const ready = (revising || title.trim()) && content.trim() && !unexplained.length;
+  const needsCheck = source?.kind === 'image' && !checked;
+  const ready = (revising || title.trim()) && content.trim() && !unexplained.length && !needsCheck;
+  const flagged = (source?.suspects ?? []).filter((t) => content.includes(t));
 
   return (
     <div className="page">
@@ -254,11 +263,42 @@ export default function NewSubmission() {
                   <div className="small muted" style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6 }} data-testid="source">
                     <span>
                       Read from <span className="mono">{source.name}</span> ·{' '}
-                      {source.kind === 'pdf' ? `${source.pages} page${source.pages > 1 ? 's' : ''}` : 'image, read with OCR. Check the text against the image'}
+                      {source.kind === 'pdf' ? `${source.pages} page${source.pages > 1 ? 's' : ''}` : 'image, read with OCR'}
                     </span>
-                    <button type="button" className="btn sm ghost" onClick={() => setSource(null)}>
+                    <button type="button" className="btn sm ghost" onClick={() => { setSource(null); setChecked(false); }}>
                       Clear file name
                     </button>
+                  </div>
+                )}
+                {source?.kind === 'image' && (
+                  <div className="panel panel-body" style={{ marginTop: 8 }} data-testid="ocr-check">
+                    <div className="small">
+                      <b>Check the text against the image before you submit.</b> OCR misreads numbers and small print, and the pre-check can only check what it reads.
+                    </div>
+                    {flagged.length > 0 ? (
+                      <div className="small" style={{ marginTop: 6, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                        <span className="muted">Look closely at:</span>
+                        {flagged.map((t) => (
+                          <button
+                            key={t}
+                            type="button"
+                            className="btn sm"
+                            onClick={() => {
+                              const i = content.indexOf(t);
+                              if (i >= 0) selectSpan(i, i + t.length);
+                            }}
+                          >
+                            <span className="mono">{t}</span>
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="small muted" style={{ marginTop: 6 }}>No words were flagged. Still check the whole text.</div>
+                    )}
+                    <label className="check small" style={{ marginTop: 8 }}>
+                      <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} data-testid="ocr-checked" />
+                      I checked this text against the image
+                    </label>
                   </div>
                 )}
                 {readError && (
@@ -282,6 +322,8 @@ export default function NewSubmission() {
             <span className="small muted">
               {!content.trim()
                 ? 'Add the copy to run the pre-check.'
+                : needsCheck
+                  ? 'Check the text against the image to submit.'
                 : unexplained.length
                   ? `${unexplained.length} blocking finding${unexplained.length > 1 ? 's' : ''} to fix or explain first.`
                   : due && !revising

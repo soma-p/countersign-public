@@ -1,12 +1,12 @@
 import { GlobalWorkerOptions, getDocument } from 'pdfjs-dist';
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import type { Progress } from './index';
+import type { Progress, Read } from './index';
 import { tidy } from './index';
 
 const MAX_PAGES = 30;
 
 /** Text layer only. A scanned PDF has no text layer; it is refused with a pointer to upload the image instead. */
-export async function extractPdf(file: File, onProgress?: (p: Progress) => void): Promise<{ text: string; pages: number }> {
+export async function extractPdf(file: File, onProgress?: (p: Progress) => void): Promise<Read> {
   GlobalWorkerOptions.workerSrc = pdfWorker;
   onProgress?.({ label: 'Reading PDF', fraction: 0 });
   const task = getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
@@ -35,7 +35,7 @@ export async function extractPdf(file: File, onProgress?: (p: Progress) => void)
     }
     const text = pages.filter(Boolean).join('\n\n');
     if (!text) throw new Error('No text found in this PDF. If it is a scan, save the page as a PNG or JPEG and upload that.');
-    return { text, pages: n };
+    return { text, pages: n, suspects: [] };
   } finally {
     await task.destroy();
   }
