@@ -160,5 +160,41 @@
     "kind": "poster",
     "split": "heldout",
     "truth": "CANADIENS-FRANÇAIS ENROLEZ-VOUS! REFORMEZ LES RÉGIMENTS DE VOLTIGEURS DE SALABERRY"
+  },
+  {
+    "file": "washington-savings-and-loan-1913.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Washington_Savings_and_Loan_Association_(1913)_(ADVERT_402).jpeg",
+    "license": "Public domain",
+    "lang": "en",
+    "truth": "5,000 WOMEN PATRONIZE this SOCIETY for SAVINGS WHY? 1. Because in this community, as in every other, women are the real Savers. 2. Because they know that the first consideration in the conduct of this association is SAFETY. 3. Because they know we are the oldest and largest Strictly Savings Institution in Washington. 4. Because they know we operate under strict state laws and are subject to state supervision. You can start with $1 and add any amount at any time. For nearly a Quarter of a Century we have averaged 6% Per Annum WASHINGTON SAVINGS AND LOAN ASSOCIATION 810 Second Avenue",
+    "kind": "ad",
+    "split": "heldout-finance"
+  },
+  {
+    "file": "union-savings-and-trust-1904.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Union_Savings_and_Trust_(1904)_(ADVERT_459).jpeg",
+    "license": "Public domain",
+    "lang": "en",
+    "truth": "Established 1903 Capital, (Fully Paid) $100,000. Surplus, $50,000 OFFICERS: Special Facilities for Handling Women's Accounts A General Savings and Banking Business Transacted Savings Department. We receive money on deposit as Savings Deposits, in account of $1.00 and upwards, and pay 4 per cent. interest thereon, credited semi-annually. Also issue Time Certificates of Deposits at liberal rates of interest. Trust Department. First Avenue and Cherry Street UNION SAVINGS and TRUST COMPANY OF SEATTLE",
+    "kind": "ad",
+    "split": "heldout-finance"
+  },
+  {
+    "file": "duncan-sherman-bankers-1868.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Duncan,_Sherman_%26_Co._letters_of_credit_advertisement,_Hunt%27s_Merchants%27_Magazine,_October_1868.jpg",
+    "license": "Public domain",
+    "lang": "en",
+    "truth": "DUNCAN, SHERMAN & CO., BANKERS, Corner Pine and Nassau Streets NEW YORK, CREDIT for travelers, available in all the principal cities of the world. UNITED STATES AND CANADA. THE UNION BANK OF LONDON, AS AGENTS FOR MESSRS. DUNCAN, SHERMAN & CO., BANKERS, NEW YORK, notice, that they will receive money on account of that firm, for which they will issue, free LETTERS OF CREDIT, OR CIRCULAR LETTERS,",
+    "kind": "ad",
+    "split": "heldout-finance"
+  },
+  {
+    "file": "lp-morton-bankers-1868.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:L._P._Morton_%26_Co._bankers_advertisement,_Hunt%27s_Merchants%27_Magazine,_October_1868.jpg",
+    "license": "Public domain",
+    "lang": "en",
+    "truth": "L. P. MORTON & CO., BANKERS, 30 BROAD STREET, NEW YORK, Are authorized and now prepared to issue Circular Notes and Letters of Credit, for Travellers' use, on the UNION BANK OF LONDON. available in all the Cities and principal Towns of Europe; also, to draw Bills of Exchange at sight, sixty days sight, or seventy-five days date, in sums to suit purchasers. GOVERNMENT SECURITIES, STOCKS and BONDS bought and sold on Commission. Interest allowed on Deposits, subject to Checks at Sight. Prompt attention given to the Collection of Dividends, Drafts, &c.",
+    "kind": "ad",
+    "split": "heldout-finance"
   }
 ]

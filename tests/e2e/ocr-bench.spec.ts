@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { renderPng, type Degrade } from './ocr-render';
-import { lexiconFixes } from '../../src/extract/lexicon';
+import { TERMS, lexiconFixes } from '../../src/extract/lexicon';
 
 /**
  * Measures the real upload path, for each preprocessing mode. Not part of the default run:
@@ -65,7 +65,7 @@ const CORPUS = (
   JSON.parse(readFileSync(fileURLToPath(new URL('../ocr-corpus/manifest.json', import.meta.url)), 'utf8')) as {
     file: string;
     kind: 'poster' | 'ad' | 'document';
-    split: 'calibration' | 'heldout';
+    split: 'calibration' | 'heldout' | 'heldout-finance';
     lang: string;
     truth: string;
   }[]
@@ -190,12 +190,58 @@ test.describe('OCR accuracy', () => {
     for (const { mode, results } of all) {
       summarise(`[${mode}] renders`, results.filter((r) => r.kind === 'render'));
       summarise(`[${mode}] posters`, results.filter((r) => r.kind === 'poster'));
-      summarise(`[${mode}] ads`, results.filter((r) => r.kind === 'ad'));
+      const finance = (r: Result) => CORPUS.find((c) => c.file === r.name)?.split === 'heldout-finance';
+      summarise(`[${mode}] ads`, results.filter((r) => r.kind === 'ad' && !finance(r)));
+      summarise(`[${mode}] finance (held out)`, results.filter(finance));
       const routedPosters = results.filter((r) => r.kind === 'poster' && r.routed).length;
       console.log(`[${mode}] posters routed to artwork path: ${routedPosters}`);
     }
 
     const defaultRenders = all.find((x) => x.mode === APP_DEFAULT)!.results.filter((r) => r.kind === 'render');
     expect(mean(defaultRenders.map((r) => r.numbers))).toBeGreaterThanOrEqual(0.9);
+  });
+
+  // Lexicon recall. No public-domain ad carries modern lending terms, so this uses lending copy rendered small,
+  // blurred and heavily compressed until the OCR misreads it. Scored with the app default only; not a gate.
+  test('lexicon fixes on degraded lending copy', async ({ page }) => {
+    const copies = [
+      ['Personal loans from ClearPath Financial. APRs from 8.99% to 35.99%.', 'Subject to credit approval. Member FDIC. Equal Housing Lender. NMLS ID 2045173.'],
+      ['Home equity lines. Variable Annual Percentage Rate from 7.25%.', 'Member FDIC. Equal Housing Opportunity. Subject to credit approval. APY 4.10%.'],
+    ];
+    // Harsh on purpose: milder settings (16px, blur 1, JPEG 0.3) misread 1 term in 99, which tests nothing.
+    const fonts = ['12px Arial, Helvetica, sans-serif', '11px Georgia, serif', '11px Verdana, sans-serif'];
+    const degrades: Degrade[] = [{ blur: 1.2 }, { jpegQuality: 0.15 }, { blur: 0.9, jpegQuality: 0.2 }];
+    const lower = (t: string) => t.toLowerCase();
+    let seen = 0, readOk = 0, recovered = 0, falseFixes = 0, fixesOffered = 0;
+    const misses: string[] = [];
+    for (const lines of copies)
+      for (const font of fonts)
+        for (const degrade of degrades) {
+          const jpeg = degrade.jpegQuality !== undefined;
+          const buffer = await renderPng(page, lines, font, degrade);
+          const { read } = await readImage(page, APP_DEFAULT, jpeg ? 'lend.jpg' : 'lend.png', jpeg ? 'image/jpeg' : 'image/png', buffer);
+          const truth = lines.join(' ');
+          const fixes = lexiconFixes(read);
+          const after = fixes.reduce((t, f) => t.replace(f.from, f.to), read);
+          fixesOffered += fixes.length;
+          falseFixes += fixes.filter((f) => !lower(truth).includes(lower(f.to))).length;
+          // Longest terms first, so "Member FDIC" is not also counted as "FDIC".
+          let rest = lower(truth), restRead = lower(read), restAfter = lower(after);
+          for (const term of [...TERMS].sort((a, b) => b.length - a.length)) {
+            const t = lower(term);
+            while (rest.includes(t)) {
+              rest = rest.replace(t, '');
+              seen++;
+              if (restRead.includes(t)) { readOk++; restRead = restRead.replace(t, ''); restAfter = restAfter.replace(t, ''); }
+              else if (restAfter.includes(t)) { recovered++; restAfter = restAfter.replace(t, ''); }
+              else misses.push(`${term} [${font.split(' ')[1]} ${JSON.stringify(degrade)}]  read: ${read.replace(/\n/g, ' | ').slice(0, 160)}`);
+            }
+          }
+        }
+    console.log(`\n--- lexicon on degraded lending copy (${copies.length * fonts.length * degrades.length} images) ---`);
+    console.log(`terms ${seen}  read correctly ${readOk}  misread and recovered by a fix ${recovered}  still wrong ${seen - readOk - recovered}`);
+    console.log(`fixes offered ${fixesOffered}  wrong fixes ${falseFixes}`);
+    console.log(`recall of misread terms: ${seen - readOk ? pct(recovered / (seen - readOk)) : 'n/a'}`);
+    for (const m of misses) console.log(`  missed: ${m}`);
   });
 });
