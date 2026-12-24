@@ -203,45 +203,64 @@ test.describe('OCR accuracy', () => {
 
   // Lexicon recall. No public-domain ad carries modern lending terms, so this uses lending copy rendered small,
   // blurred and heavily compressed until the OCR misreads it. Scored with the app default only; not a gate.
-  test('lexicon fixes on degraded lending copy', async ({ page }) => {
-    const copies = [
-      ['Personal loans from ClearPath Financial. APRs from 8.99% to 35.99%.', 'Subject to credit approval. Member FDIC. Equal Housing Lender. NMLS ID 2045173.'],
-      ['Home equity lines. Variable Annual Percentage Rate from 7.25%.', 'Member FDIC. Equal Housing Opportunity. Subject to credit approval. APY 4.10%.'],
-    ];
-    // Harsh on purpose: milder settings (16px, blur 1, JPEG 0.3) misread 1 term in 99, which tests nothing.
-    const fonts = ['12px Arial, Helvetica, sans-serif', '11px Georgia, serif', '11px Verdana, sans-serif'];
-    const degrades: Degrade[] = [{ blur: 1.2 }, { jpegQuality: 0.15 }, { blur: 0.9, jpegQuality: 0.2 }];
-    const lower = (t: string) => t.toLowerCase();
-    let seen = 0, readOk = 0, recovered = 0, falseFixes = 0, fixesOffered = 0;
-    const misses: string[] = [];
-    for (const lines of copies)
-      for (const font of fonts)
-        for (const degrade of degrades) {
-          const jpeg = degrade.jpegQuality !== undefined;
-          const buffer = await renderPng(page, lines, font, degrade);
-          const { read } = await readImage(page, APP_DEFAULT, jpeg ? 'lend.jpg' : 'lend.png', jpeg ? 'image/jpeg' : 'image/png', buffer);
-          const truth = lines.join(' ');
-          const fixes = lexiconFixes(read);
-          const after = fixes.reduce((t, f) => t.replace(f.from, f.to), read);
-          fixesOffered += fixes.length;
-          falseFixes += fixes.filter((f) => !lower(truth).includes(lower(f.to))).length;
-          // Longest terms first, so "Member FDIC" is not also counted as "FDIC".
-          let rest = lower(truth), restRead = lower(read), restAfter = lower(after);
-          for (const term of [...TERMS].sort((a, b) => b.length - a.length)) {
-            const t = lower(term);
-            while (rest.includes(t)) {
-              rest = rest.replace(t, '');
-              seen++;
-              if (restRead.includes(t)) { readOk++; restRead = restRead.replace(t, ''); restAfter = restAfter.replace(t, ''); }
-              else if (restAfter.includes(t)) { recovered++; restAfter = restAfter.replace(t, ''); }
-              else misses.push(`${term} [${font.split(' ')[1]} ${JSON.stringify(degrade)}]  read: ${read.replace(/\n/g, ' | ').slice(0, 160)}`);
+  // Two sets that share no copy, font or degradation setting: rules are tuned on TUNE only; TEST is scored once.
+  // Milder settings (16px, blur 1, JPEG 0.3) misread 1 term in 99, which tests nothing.
+  const LEXICON_SETS = {
+    TEST: {
+      copies: [
+        ['Personal loans from ClearPath Financial. APRs from 8.99% to 35.99%.', 'Subject to credit approval. Member FDIC. Equal Housing Lender. NMLS ID 2045173.'],
+        ['Home equity lines. Variable Annual Percentage Rate from 7.25%.', 'Member FDIC. Equal Housing Opportunity. Subject to credit approval. APY 4.10%.'],
+      ],
+      fonts: ['12px Arial, Helvetica, sans-serif', '11px Georgia, serif', '11px Verdana, sans-serif'],
+      degrades: [{ blur: 1.2 }, { jpegQuality: 0.15 }, { blur: 0.9, jpegQuality: 0.2 }] as Degrade[],
+    },
+    TUNE: {
+      copies: [
+        ['Debt consolidation with ClearPath Financial. Fixed APR as low as 6.49%.', 'NMLS ID 2045173. Member FDIC. Subject to credit approval. Equal Housing Lender.'],
+        ['Mortgage refinance. Annual Percentage Rate 6.875%, APRs vary by state.', 'Equal Housing Opportunity. NMLS ID 2045173. Member FDIC. Savings APY 3.95%.'],
+        ['Auto loans and lines of credit from ClearPath Financial. Subject to credit approval.', 'Annual Percentage Yield 4.25%. Member FDIC. NMLS ID 2045173. Equal Housing Lender.'],
+      ],
+      fonts: ['12px "Times New Roman", serif', '11px Tahoma, sans-serif', '12px "Trebuchet MS", sans-serif'],
+      degrades: [{ blur: 1.1 }, { jpegQuality: 0.18 }, { blur: 1, jpegQuality: 0.25 }] as Degrade[],
+    },
+  };
+
+  for (const [setName, set] of Object.entries(LEXICON_SETS)) {
+    test(`lexicon fixes on degraded lending copy, ${setName} set`, async ({ page }) => {
+      const lower = (t: string) => t.toLowerCase();
+      let seen = 0, readOk = 0, recovered = 0, falseFixes = 0, fixesOffered = 0;
+      const misses: string[] = [];
+      const wrong: string[] = [];
+      for (const lines of set.copies)
+        for (const font of set.fonts)
+          for (const degrade of set.degrades) {
+            const jpeg = degrade.jpegQuality !== undefined;
+            const buffer = await renderPng(page, lines, font, degrade);
+            const { read } = await readImage(page, APP_DEFAULT, jpeg ? 'lend.jpg' : 'lend.png', jpeg ? 'image/jpeg' : 'image/png', buffer);
+            const truth = lines.join(' ');
+            const fixes = lexiconFixes(read);
+            const after = fixes.reduce((t, f) => t.replace(f.from, f.to), read);
+            fixesOffered += fixes.length;
+            for (const f of fixes) if (!lower(truth).includes(lower(f.to))) { falseFixes++; wrong.push(`${f.from} -> ${f.to}`); }
+            // Longest terms first, so "Member FDIC" is not also counted as "FDIC".
+            let rest = lower(truth), restRead = lower(read), restAfter = lower(after);
+            for (const term of [...TERMS].sort((a, b) => b.length - a.length)) {
+              const t = lower(term);
+              while (rest.includes(t)) {
+                rest = rest.replace(t, '');
+                seen++;
+                if (restRead.includes(t)) { readOk++; restRead = restRead.replace(t, ''); restAfter = restAfter.replace(t, ''); }
+                else if (restAfter.includes(t)) { recovered++; restAfter = restAfter.replace(t, ''); }
+                else misses.push(`${term} [${font.split(' ')[1]} ${JSON.stringify(degrade)}]  read: ${read.replace(/\n/g, ' | ').slice(0, 160)}`);
+              }
             }
           }
-        }
-    console.log(`\n--- lexicon on degraded lending copy (${copies.length * fonts.length * degrades.length} images) ---`);
-    console.log(`terms ${seen}  read correctly ${readOk}  misread and recovered by a fix ${recovered}  still wrong ${seen - readOk - recovered}`);
-    console.log(`fixes offered ${fixesOffered}  wrong fixes ${falseFixes}`);
-    console.log(`recall of misread terms: ${seen - readOk ? pct(recovered / (seen - readOk)) : 'n/a'}`);
-    for (const m of misses) console.log(`  missed: ${m}`);
-  });
+      console.log(`\n--- lexicon ${setName} set (${set.copies.length * set.fonts.length * set.degrades.length} images) ---`);
+      console.log(`terms ${seen}  read correctly ${readOk}  misread and recovered by a fix ${recovered}  still wrong ${seen - readOk - recovered}`);
+      console.log(`fixes offered ${fixesOffered}  wrong fixes ${falseFixes}`);
+      console.log(`recall of misread terms: ${seen - readOk ? pct(recovered / (seen - readOk)) : 'n/a'}`);
+      for (const w of wrong) console.log(`  wrong fix: ${w}`);
+      if (process.env.LEXICON_MISSES) for (const m of misses) console.log(`  missed: ${m}`);
+    });
+  }
 });
