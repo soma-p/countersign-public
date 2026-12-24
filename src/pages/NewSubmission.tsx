@@ -8,7 +8,8 @@ import { scoreRisk, dueDate } from '../../shared/risk';
 import { CHANNELS, PRODUCTS } from '../../shared/types';
 import type { Channel, Product, SubmissionDetail } from '../../shared/types';
 import { longDate } from '../format';
-import { extractText } from '../extract';
+import { extractText, isOcr, type ExtractKind } from '../extract';
+import { lexiconFixes } from '../extract/lexicon';
 
 const inTwoWeeks = () => {
   const d = new Date(Date.now() + 14 * 86_400_000);
@@ -39,7 +40,7 @@ export default function NewSubmission() {
   const [source, setSource] = useState<{
     name: string;
     pages: number;
-    kind: 'pdf' | 'image';
+    kind: ExtractKind;
     suspects: string[];
     filled: boolean;
     colours: number;
@@ -115,7 +116,7 @@ export default function NewSubmission() {
       const r = await extractText(f, (p) => setReading(`${p.label} ${Math.round(p.fraction * 100)}%`));
       if (pending) URL.revokeObjectURL(pending.url);
       setChecked(false);
-      if (r.kind === 'image' && r.artwork?.likely) {
+      if (isOcr(r.kind) && r.artwork?.likely) {
         setPending({ text: r.text, suspects: r.suspects, url: URL.createObjectURL(f), colours: r.artwork.colours, edgeShare: r.artwork.edgeShare });
         setSource({ name: f.name, pages: r.pages, kind: r.kind, suspects: [], filled: false, colours: r.artwork.colours, edgeShare: r.artwork.edgeShare });
       } else {
@@ -147,7 +148,7 @@ export default function NewSubmission() {
     const sourceFields = {
       sourceFile: source?.name ?? '',
       sourceKind: source?.kind ?? '',
-      sourceChecked: source?.kind === 'image' && checked,
+      sourceChecked: isOcr(source?.kind) && checked,
     };
     const relevant = Object.fromEntries(Object.entries(just).filter(([k, v]) => findings.some((f) => f.ruleId === k) && v.trim()));
     try {
@@ -186,9 +187,12 @@ export default function NewSubmission() {
       </div>
     );
 
-  const needsCheck = source?.kind === 'image' && !checked;
+  const needsCheck = isOcr(source?.kind) && !checked;
   const ready = (revising || title.trim()) && content.trim() && !unexplained.length && !needsCheck;
   const flagged = (source?.suspects ?? []).filter((t) => content.includes(t));
+  const ocrFilled = isOcr(source?.kind) && !!source?.filled;
+  // Cheap and pure; a plain call, because this runs after the early returns above.
+  const fixes = ocrFilled ? lexiconFixes(content) : [];
 
   return (
     <div className="page">
@@ -303,7 +307,7 @@ export default function NewSubmission() {
                   >
                     <span>
                       {source.filled ? 'Read from' : 'Uploaded'} <span className="mono">{source.name}</span> ·{' '}
-                      {source.kind === 'pdf' ? `${source.pages} page${source.pages > 1 ? 's' : ''}` : 'image, read with OCR'}
+                      {source.kind === 'image' ? 'image, read with OCR' : `${source.pages} page${source.pages > 1 ? 's' : ''}${source.kind === 'scan' ? ', scanned, read with OCR' : ''}`}
                     </span>
                     <button type="button" className="btn sm ghost" onClick={clearSource}>
                       Clear file name
@@ -338,7 +342,7 @@ export default function NewSubmission() {
                     </div>
                   </div>
                 )}
-                {source?.kind === 'image' && source.filled && (
+                {isOcr(source?.kind) && source?.filled && (
                   <div className="panel panel-body" style={{ marginTop: 8 }} data-testid="ocr-check">
                     <div className="small">
                       <b>Check the text against the image before you submit.</b> OCR misreads numbers and small print, and the pre-check can only check what it reads.
@@ -363,6 +367,23 @@ export default function NewSubmission() {
                       </div>
                     ) : (
                       <div className="small muted" style={{ marginTop: 6 }}>No words were flagged. Still check the whole text.</div>
+                    )}
+                    {fixes.length > 0 && (
+                      <div className="small" style={{ marginTop: 6, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                        <span className="muted">Possible misreads:</span>
+                        {fixes.map((f) => (
+                          <button
+                            key={f.from}
+                            type="button"
+                            className="btn sm"
+                            data-testid="lexicon-fix"
+                            title="Replace the text as read with the standard term"
+                            onClick={() => setContent((c) => c.replace(f.from, f.to))}
+                          >
+                            <span className="mono">{f.from}</span> to <span className="mono">{f.to}</span>
+                          </button>
+                        ))}
+                      </div>
                     )}
                     <label className="check small" style={{ marginTop: 8 }}>
                       <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} data-testid="ocr-checked" />

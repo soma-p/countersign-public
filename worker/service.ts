@@ -192,13 +192,15 @@ export function cleanFileName(v: unknown): string {
 }
 
 /** OCR text is accepted only once the submitter has checked it against the image. */
-export function cleanSource(input: { sourceKind?: unknown; sourceChecked?: unknown }): { kind: 'pdf' | 'image' | ''; checked: boolean } {
-  const kind = input.sourceKind === 'pdf' || input.sourceKind === 'image' ? input.sourceKind : '';
+export function cleanSource(input: { sourceKind?: unknown; sourceChecked?: unknown }): { kind: 'pdf' | 'image' | 'scan' | ''; checked: boolean } {
+  const k = input.sourceKind;
+  const kind = k === 'pdf' || k === 'image' || k === 'scan' ? k : '';
+  const ocr = kind === 'image' || kind === 'scan';
   const checked = input.sourceChecked === true;
-  if (kind === 'image' && !checked) {
+  if (ocr && !checked) {
     throw new HttpError(400, 'Check the text read from the image against the image before submitting.');
   }
-  return { kind, checked: kind === 'image' && checked };
+  return { kind, checked: ocr && checked };
 }
 
 function validateJustifications(findings: Finding[], justifications: Record<string, string>) {

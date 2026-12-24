@@ -12,27 +12,38 @@ const TIMEOUT_MS = 90_000;
  * The image never leaves the page. Words come back with confidence, and suspicious tokens are flagged.
  */
 export async function ocrImage(file: File, onProgress?: (p: Progress) => void): Promise<Read> {
+  const artwork = assessArtwork(await loadPixels(file, 1200));
+  const input = await preprocess(file, activePreprocess());
+  const r = await recognizeAll([input], onProgress);
+  return { ...r, pages: 1, artwork };
+}
+
+/** Reads several page images with one engine instance (scanned PDFs). */
+export async function recognizeAll(inputs: Blob[], onProgress?: (p: Progress) => void): Promise<{ text: string; suspects: string[] }> {
+  let current = 0;
+  const pageLabel = () => (inputs.length > 1 ? `Reading page ${current + 1} of ${inputs.length}` : 'Reading image');
   const worker = await createWorker('eng', OEM.LSTM_ONLY, {
     workerPath: '/ocr/worker.min.js',
     corePath: '/ocr/core/',
     langPath: '/ocr/lang/',
     gzip: true,
     logger: (m) => {
-      const label = m.status === 'recognizing text' ? 'Reading image' : 'Loading OCR engine';
+      const label = m.status === 'recognizing text' ? pageLabel() : 'Loading OCR engine';
       onProgress?.({ label, fraction: m.progress });
     },
   });
   try {
-    const artwork = assessArtwork(await loadPixels(file, 1200));
-    const input = await preprocess(file, activePreprocess());
-    const run = worker.recognize(input, {}, { blocks: true });
-    const { data } = await withTimeout(run, TIMEOUT_MS);
-    const text = tidy(data.text.split('\n'));
-    if (!text) throw new Error('No text found in this image. Try a sharper image, or type the copy in.');
-    const words: Word[] = (data.blocks ?? []).flatMap((b) =>
-      b.paragraphs.flatMap((p) => p.lines.flatMap((l) => l.words.map((w) => ({ text: w.text, confidence: w.confidence })))),
-    );
-    return { text, pages: 1, suspects: suspectTokens(text, words), artwork };
+    const texts: string[] = [];
+    const words: Word[] = [];
+    for (current = 0; current < inputs.length; current++) {
+      const { data } = await withTimeout(worker.recognize(inputs[current], {}, { blocks: true }), TIMEOUT_MS);
+      texts.push(tidy(data.text.split('\n')));
+      for (const b of data.blocks ?? [])
+        for (const p of b.paragraphs) for (const l of p.lines) for (const w of l.words) words.push({ text: w.text, confidence: w.confidence });
+    }
+    const text = texts.filter(Boolean).join('\n\n');
+    if (!text) throw new Error('No text found. Try a sharper image, or type the copy in.');
+    return { text, suspects: suspectTokens(text, words) };
   } finally {
     await worker.terminate();
   }

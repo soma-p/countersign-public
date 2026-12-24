@@ -3,7 +3,10 @@
  * the caller gets the text and the file name. pdf.js and tesseract.js load only when used,
  * so the main bundle does not carry them.
  */
-export type ExtractKind = 'pdf' | 'image';
+/** 'scan' is a PDF with no text layer, read with OCR. */
+export type ExtractKind = 'pdf' | 'image' | 'scan';
+
+export const isOcr = (k: ExtractKind | '' | undefined) => k === 'image' || k === 'scan';
 
 export interface Progress {
   label: string;
@@ -19,6 +22,8 @@ export interface Read {
   suspects: string[];
   /** Image artwork check. Only set for images. When likely, the copy is offered rather than filled in. */
   artwork?: { colours: number; edgeShare: number; likely: boolean };
+  /** Set by a reader when the result differs from the file type (a scanned PDF). */
+  kind?: ExtractKind;
 }
 
 export interface Extracted extends Read {
@@ -40,10 +45,12 @@ export async function extractText(file: File, onProgress?: (p: Progress) => void
   if (file.size > MAX_BYTES) throw new Error('Files over 20 MB are too large to read in the browser.');
   if (kind === 'pdf') {
     const { extractPdf } = await import('./pdf');
-    return { ...(await extractPdf(file, onProgress)), kind };
+    const r = await extractPdf(file, onProgress);
+    return { ...r, kind: r.kind ?? kind };
   }
   const { ocrImage } = await import('./ocr');
-  return { ...(await ocrImage(file, onProgress)), kind };
+  const r = await ocrImage(file, onProgress);
+  return { ...r, kind: r.kind ?? kind };
 }
 
 /** Collapses the spaces inside each line and drops empty lines. */

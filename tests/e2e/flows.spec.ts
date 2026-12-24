@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { renderPng } from './ocr-render';
+import { jpegPdf, renderPng } from './ocr-render';
 
 async function as(page: Page, user: string, path: string) {
   await page.goto('/');
@@ -92,6 +92,30 @@ test('submitter: an image is read with OCR; submit waits for the check; the revi
 
   await as(page, 'u_priya', `/s/${id}`);
   await expect(page.getByTestId('source-chip')).toContainText('OCR text from offer-banner.png, checked by the submitter');
+});
+
+test('submitter: a scanned PDF with no text layer is read with OCR and needs the same check', async ({ page, request }) => {
+  test.setTimeout(150_000);
+  const lines = ['Home equity lines from ClearPath Financial.', 'Variable APR from 7.25%. Subject to credit approval.'];
+  const jpeg = await renderPng(page, lines, undefined, { jpegQuality: 0.92 });
+  const pdf = jpegPdf(jpeg, 1400, 60 + lines.length * 70);
+  await as(page, 'u_dana', '/new');
+  await page.getByTestId('title').fill('E2E scanned PDF');
+  await page.getByTestId('upload').setInputFiles({ name: 'scanned-flyer.pdf', mimeType: 'application/pdf', buffer: pdf });
+
+  await expect(page.getByTestId('source')).toContainText('scanned, read with OCR', { timeout: 120_000 });
+  await expect(page.getByTestId('copy')).toHaveValue(/7\.25%/);
+  await expect(page.getByTestId('submit')).toBeDisabled();
+  await page.getByTestId('ocr-checked').check();
+  await page.getByTestId('submit').click();
+  await expect(page).toHaveURL(/\/s\/sub_/);
+
+  const id = new URL(page.url()).pathname.split('/').pop();
+  const body = await (await request.get(`/api/submissions/${id}`, { headers: { 'x-user': 'u_dana' } })).json();
+  expect(body.versions[0].sourceKind).toBe('scan');
+  expect(body.versions[0].sourceChecked).toBe(true);
+  await as(page, 'u_priya', `/s/${id}`);
+  await expect(page.getByTestId('source-chip')).toContainText('OCR text from scanned-flyer.pdf, checked by the submitter');
 });
 
 test('submitter: an image that looks like artwork is offered, not filled in; the submitter can take the text or type it', async ({ page }) => {

@@ -179,11 +179,11 @@ export default function SubmissionPage() {
                 )}
                 {version.sourceKind && (
                   <span
-                    className={`chip ${version.sourceKind === 'image' && !version.sourceChecked ? 'warn' : 'ok'}`}
+                    className={`chip ${version.sourceKind !== 'pdf' && !version.sourceChecked ? 'warn' : 'ok'}`}
                     data-testid="source-chip"
                     title="Where this copy came from"
                   >
-                    {version.sourceKind === 'image'
+                    {version.sourceKind !== 'pdf'
                       ? `OCR text from ${version.sourceFile}${version.sourceChecked ? ', checked by the submitter' : ', not checked against the image'}`
                       : `Text read from ${version.sourceFile}`}
                   </span>

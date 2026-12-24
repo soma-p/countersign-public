@@ -85,7 +85,8 @@ export interface Version {
   /** File name the copy was read from, if it was uploaded. */
   sourceFile: string;
   /** 'pdf' or 'image' when the copy was read from an upload; '' when typed or pasted. */
-  sourceKind: 'pdf' | 'image' | '';
+  /** 'scan' is a PDF with no text layer, read with OCR. */
+  sourceKind: 'pdf' | 'image' | 'scan' | '';
   /** For image sources: the submitter confirmed the text against the image. */
   sourceChecked: boolean;
   createdAt: string;
