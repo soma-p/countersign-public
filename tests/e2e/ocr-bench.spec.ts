@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { renderPng, type Degrade } from './ocr-render';
+import { lexiconFixes } from '../../src/extract/lexicon';
 
 /**
  * Measures the real upload path, for each preprocessing mode. Not part of the default run:
@@ -87,6 +88,9 @@ interface Result {
   silentMiss: number;
   caught: number;
   flagsPerToken: number;
+  /** lexicon suggestions offered, and word recall if every one is accepted */
+  fixes: number;
+  wordsFixed: number;
   read: string;
 }
 
@@ -99,6 +103,9 @@ function score(name: string, kind: string, truth: string, read: string, flags: s
   const nums = truthTok.filter(isNumber);
   const wrong = readTok.filter((t) => !truthSet.has(t));
   const words = truthTok.filter((t) => readSet.has(t)).length / truthTok.length;
+  const fixes = lexiconFixes(read);
+  const fixedSet = new Set(tokens(fixes.reduce((t, f) => t.replace(f.from, f.to), read)));
+  const wordsFixed = truthTok.filter((t) => fixedSet.has(t)).length / truthTok.length;
   return {
     name,
     kind,
@@ -108,6 +115,8 @@ function score(name: string, kind: string, truth: string, read: string, flags: s
     silentMiss: 1 - words,
     caught: wrong.length ? wrong.filter((t) => flagSet.has(t)).length / wrong.length : 1,
     flagsPerToken: readTok.length ? flags.length / readTok.length : 0,
+    fixes: fixes.length,
+    wordsFixed,
     read,
   };
 }
@@ -138,7 +147,8 @@ function summarise(label: string, rs: Result[]) {
   if (!rs.length) return;
   console.log(
     `${label.padEnd(26)} words ${pct(mean(rs.map((r) => r.words)))}  silent miss ${pct(mean(rs.map((r) => r.silentMiss)))}  ` +
-      `wrong caught ${pct(mean(rs.map((r) => r.caught)))}  flags/token ${mean(rs.map((r) => r.flagsPerToken)).toFixed(2)}  numbers ${pct(mean(rs.map((r) => r.numbers)))}`,
+      `wrong caught ${pct(mean(rs.map((r) => r.caught)))}  flags/token ${mean(rs.map((r) => r.flagsPerToken)).toFixed(2)}  numbers ${pct(mean(rs.map((r) => r.numbers)))}  ` +
+      `lexicon fixes ${rs.reduce((n, r) => n + r.fixes, 0)} (words after ${pct(mean(rs.map((r) => r.wordsFixed)))})`,
   );
 }
 

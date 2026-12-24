@@ -19,6 +19,7 @@ Review throughput depends on two things: **reviewer minutes per round** and **ro
 | 5 | **Version diff** with comments carried forward, showing whether the quoted text changed | Round two costs a fraction of round one |
 | 6 | **Disclosure library**: approved language inserted in one click from the finding that needs it | No retyped or mistyped disclosures |
 | 7 | **Audit trail, approval IDs and insights**: an append-only event log, a frozen approved version with an ID to print on the piece and a re-review date, and a lead dashboard (cycle time, rounds per approval, issues caught at intake, first-draft issues by team and affiliate) | Exam-ready records; training aimed at the real causes |
+| 8 | **File intake**: upload a PDF or an image and its text fills the copy field, read in the browser (pdf.js for text PDFs, tesseract.js OCR for images and scanned PDFs). Only the file name is stored. OCR text is flagged where it looks misread, offers fixes for misread compliance terms, and must be checked against the image before submission; busy artwork is offered rather than filled in | No retyping copy from a PDF or a banner, without trusting OCR blindly |
 
 ## Documentation
 
@@ -58,7 +59,10 @@ npm run build && npx wrangler dev        # http://localhost:8787
 ```
 npm test            # unit + integration
 npm run test:e2e    # Playwright, starts its own wrangler dev
+OCR_BENCH=1 npx playwright test ocr-bench   # OCR accuracy report, not in the default run
 ```
+
+CI runs typecheck, unit and integration tests, and the Playwright suite on every push.
 
 ## Deploy
 
@@ -70,6 +74,10 @@ Creates the D1 database if needed, applies migrations, builds and deploys to `co
 
 ## Not in scope (and what comes next)
 
-Live-page analysis; OCR of scanned PDFs (PDF text and images are read in the browser, see [docs/05-architecture.md](docs/05-architecture.md)); SSO; Workfront and Figma integrations; scheduled monitoring of affiliate pages; state-specific rules; notifications. The order and reasoning are in [docs/05-architecture.md](docs/05-architecture.md#what-i-would-do-next-in-order).
+Live-page analysis; HTML intake (PDFs, scans and images are read in the browser, see [ADR 0008](docs/adr/0008-file-intake-and-ocr.md)); OCR in languages other than English; SSO; Workfront and Figma integrations; scheduled monitoring of affiliate pages; state-specific rules; notifications. The order and reasoning are in [docs/05-architecture.md](docs/05-architecture.md#what-i-would-do-next-in-order).
+
+## History
+
+This public repository was created from a private one with author emails rewritten. [HISTORY.md](HISTORY.md) maps every original commit hash to its new hash, and [HISTORY.md.ots](HISTORY.md.ots) is an OpenTimestamps proof that the map existed by Bitcoin block 981347 (Dec 23 2026). Check it with `ots verify HISTORY.md.ots` against a Bitcoin node, or compare the block merkle roots that `ots info` prints with any block explorer.
 
 All data is fictional. The demo has no authentication; anyone with the link can switch personas and reset the data.

@@ -17,7 +17,7 @@ export function activePreprocess(): Preprocess {
 }
 
 /** Decodes the image at up to maxSide pixels on the longest edge. */
-export async function loadPixels(file: File, maxSide: number): Promise<Pixels> {
+export async function loadPixels(file: Blob, maxSide: number): Promise<Pixels> {
   const bmp = await createImageBitmap(file);
   const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
   const w = Math.max(1, Math.round(bmp.width * scale));

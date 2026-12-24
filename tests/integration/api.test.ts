@@ -193,6 +193,14 @@ describe('file intake source checks', () => {
     expect(v.sourceFile).toBe('banner.png');
   });
 
+  it('treats a scanned PDF like an image: refused until checked', async () => {
+    const scan = { ...base, sourceFile: 'scan.pdf', sourceKind: 'scan' };
+    expect((await call('POST', '/api/submissions', 'u_dana', scan)).status).toBe(400);
+    const ok = await call<SubmissionDetail>('POST', '/api/submissions', 'u_dana', { ...scan, sourceChecked: true });
+    expect(ok.status).toBe(201);
+    expect(ok.data.versions[0].sourceKind).toBe('scan');
+  });
+
   it('keeps only the bare file name and ignores an unknown source kind', async () => {
     const { status, data } = await call<SubmissionDetail>('POST', '/api/submissions', 'u_dana', {
       ...base,
